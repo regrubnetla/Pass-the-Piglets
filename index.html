@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pass the Piglets</title>
+<meta name="claude:search" content="A pig-dice party game for 2 to 6 players, based on Pass the Pigs. Toss two piglets, build up turn points, bank them, and race to 100. Play on one device or online with a Pig Pen code.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Nunito:wght@500;700;900&display=swap">
+<style>
+/* Layout: one column — header, scoreboard chips, muddy toss pen, two big buttons, log, rules */
+:root{--bg:#eceee8;--card:#fff;--ink:#14110f;--muted:#4a4641;--mud:#6b421f;--pen:#143d2b;--pig:#f4aa9c;--pig2:#b8362a;--butter:#ffc61a;--bad:#a81d14;--line:#14110f33;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1210;--card:#1c2420;--ink:#f7f5f0;--muted:#c3c9c4;--mud:#c58b4e;--pen:#0f3324;--pig:#f4aa9c;--pig2:#ff8f7d;--bad:#ff9a90;--line:#f7f5f040;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1210;--card:#1c2420;--ink:#f7f5f0;--muted:#c3c9c4;--mud:#c58b4e;--pen:#0f3324;--pig:#f4aa9c;--pig2:#ff8f7d;--bad:#ff9a90;--line:#f7f5f040;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:500 16px/1.45 Nunito,system-ui,sans-serif}
+claude-header{display:flex;justify-content:flex-end;gap:6px;height:36px;align-items:center;padding-inline:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:4px 32px;display:flex;flex-direction:column;gap:14px}
+h1,h2,.big{font-family:"Alfa Slab One",Rockwell,Georgia,serif;font-weight:400;margin:0;text-wrap:balance}
+h1{font-size:2.1rem;text-align:center;line-height:1.05}h1 span{color:var(--pig2)}
+h2{font-size:1.4rem}
+.card{background:var(--card);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
+button{font:900 1rem Nunito,system-ui,sans-serif;border:0;border-radius:999px;padding:12px 18px;cursor:pointer;background:var(--butter);color:#2b2118;box-shadow:0 3px 0 #0003}
+button.pink{background:var(--pig)}button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line);box-shadow:none}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--pig2);outline-offset:2px}
+select{font:700 .9rem Nunito,system-ui,sans-serif;padding:8px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);flex:0 0 auto!important;max-width:45%}
+input{font:700 1rem Nunito,system-ui,sans-serif;padding:10px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);width:100%;min-width:0}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:0}
+.tabs button{background:transparent;color:var(--ink);box-shadow:none;border:2px solid var(--line)}
+.tabs button[aria-pressed="true"]{background:var(--pig);color:#2b2118;border-color:var(--pig)}
+.muted{color:var(--muted);font-size:.92rem;margin:0}
+.err{color:var(--bad);font-weight:700;margin:0}
+.scores{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+.p{background:var(--card);border-radius:14px;padding:8px 12px;border:3px solid transparent}
+.p.on{border-color:var(--pig2)}.p.out{opacity:.45}
+.p div{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:900;font-size:1.35rem}
+.p div span:last-child{font-size:2.3rem;line-height:1.1}
+.p div span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.p div span:last-child{font-variant-numeric:tabular-nums}
+.bar{height:7px;border-radius:9px;background:var(--line);margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--pig2)}
+.pen{background:var(--pen);border-radius:22px;border:6px solid var(--mud);padding:10px 8px 12px;color:#fff;text-align:center}
+.pigs{display:flex;justify-content:center}
+.pig{width:50%;max-width:210px}.pig svg{width:100%;height:auto;display:block;overflow:visible}
+.pig b{display:block;font-size:1.05rem;min-height:1.4em}
+.toss .pig svg{animation:toss .9s cubic-bezier(.3,.6,.4,1)}.toss .pig+.pig svg{animation-direction:reverse}
+@keyframes toss{0%{transform:translateY(0) rotate(0)}45%{transform:translateY(-55px) rotate(400deg)}80%{transform:translateY(0) rotate(720deg)}90%{transform:translateY(-10px) rotate(720deg)}100%{transform:translateY(0) rotate(720deg)}}
+@media (prefers-reduced-motion:reduce){.toss .pig svg{animation:none}}
+.result{font-size:1.7rem;min-height:1.3em;line-height:1.15}
+.turnline{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.turnline strong{font-size:1.5rem;min-width:0;overflow-wrap:anywhere}.turnline .big{font-size:2.8rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+.actions button{font-size:1.15rem;padding:16px}
+ul{margin:0;padding-left:18px}
+table{border-collapse:collapse;width:100%}td{padding:4px 0;border-bottom:1px solid var(--line);vertical-align:top}td:last-child{text-align:right;font-weight:900;padding-left:10px}
+summary{cursor:pointer;font-weight:900}
+#tips{align-self:center;max-width:100%;text-align:center;font-size:.85rem;color:var(--muted)}
+#tips summary{display:inline-flex;align-items:center;gap:6px;list-style:none;padding:6px 10px;font-weight:700}
+#tips summary::-webkit-details-marker{display:none}
+.tipbox{background:var(--card);border-radius:14px;padding:8px 12px;margin-top:4px;text-align:left}
+.tip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0}
+.tip a,.tip span{color:var(--ink);min-width:0;overflow-wrap:anywhere;user-select:all}
+.tip button{font-size:.8rem;padding:5px 10px;background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.code{font-size:2.6rem;letter-spacing:.2em;text-align:center;user-select:all}
+.game{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.pen{display:flex;flex-direction:column;justify-content:center}
+/* phones: keep scores, pigs and buttons on one screen */
+@media (max-width:599px){
+  .playing h1{font-size:1.4rem}.playing main{gap:10px}
+  .playing .tabs button{padding:7px 12px}
+  .playing .pig svg{max-height:22vh}
+  .playing .p{padding:5px 10px}.playing .ctl{padding:12px}
+  .scores{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* tablets */
+@media (min-width:600px){
+  body{font-size:17px}main{max-width:720px}
+  .pig{max-width:290px}
+}
+/* desktops, landscape tablets and phones on their side */
+@media (min-width:860px),(orientation:landscape) and (min-width:600px) and (max-height:520px){
+  .playing main{max-width:1100px}
+  .game{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;align-items:start}
+  .game .pen{grid-column:1;grid-row:1/span 3;align-self:stretch;min-height:300px}
+  .game .scores,.game .ctl,.game .log{grid-column:2}
+  .scores{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+}
+@media (orientation:landscape) and (max-height:520px){
+  .playing h1,.playing .tabs{display:none}
+  .game .pen{min-height:0;position:sticky;top:8px;align-self:start;height:calc(100vh - 24px)}
+  .pig svg{max-height:45vh}
+  .p div{font-size:1.1rem}.p div span:last-child{font-size:1.7rem}
+}
+</style>
+<style>body{margin:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}main{padding-top:16px!important}[hidden]{display:none!important}</style>
+</head>
+<body>
+<main>
+<h1>Pass the <span>Piglets</span></h1>
+<div id="app"></div>
+<details class="card"><summary>Rules and scoring</summary>
+<p class="muted">Toss both piglets and add the points to your turn. Keep tossing or bank them and pass. First to 100 wins.</p>
+<table>
+<tr><td>Sider: both on the same side</td><td>1</td></tr>
+<tr><td>Razorback: on its back</td><td>5</td></tr>
+<tr><td>Trotter: standing</td><td>5</td></tr>
+<tr><td>Snouter: on snout and front legs</td><td>10</td></tr>
+<tr><td>Leaning Jowler: on snout, ear and leg</td><td>15</td></tr>
+<tr><td>Double Razorback or Double Trotter</td><td>20</td></tr>
+<tr><td>Double Snouter</td><td>40</td></tr>
+<tr><td>Double Leaning Jowler</td><td>60</td></tr>
+<tr><td>Two different positions</td><td>Add both</td></tr>
+<tr><td>One on its side, one not</td><td>Side scores 0</td></tr>
+<tr><td>Pig Out: opposite sides (one dot up, one not)</td><td>Lose turn points</td></tr>
+<tr><td>Oinker: piglets touching</td><td>Lose whole score</td></tr>
+<tr><td>Piggyback: one piglet on the other</td><td>Out of the game</td></tr>
+</table></details>
+<details id="tips">
+<summary><svg width="18" height="22" viewBox="0 0 18 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="4" y="1.5" width="10" height="3.5" rx="1"/><path d="M5 5v2C3 8 2 9 2 11v7a2.5 2.5 0 0 0 2.5 2.5h9A2.5 2.5 0 0 0 16 18v-7c0-2-1-3-3-4V5"/><circle cx="9" cy="14" r="3"/></svg> Tip jar</summary>
+<div class="tipbox">
+<div class="tip"><a href="https://venmo.com/u/maltenburger" target="_blank" rel="noopener">Venmo @maltenburger</a><button data-copy="@maltenburger">Copy</button></div>
+<div class="tip"><span>PayPal: michael.altenburger@gmail.com</span><button data-copy="michael.altenburger@gmail.com">Copy</button></div>
+</div></details>
+</main>
+<script>
+const $app=document.getElementById('app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+/* ---------- rules ---------- */
+const POS={dot:{n:'Side (dot)',v:0,w:.302},plain:{n:'Side (no dot)',v:0,w:.349},razor:{n:'Razorback',v:5,w:.224},trot:{n:'Trotter',v:5,w:.088},snout:{n:'Snouter',v:10,w:.030},jowl:{n:'Leaning Jowler',v:15,w:.0061}};
+const isSide=p=>p==='dot'||p==='plain';
+function rand(){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]/4294967296}
+function onePig(){const t=Object.values(POS).reduce((s,p)=>s+p.w,0);let r=rand()*t;for(const k in POS){r-=POS[k].w;if(r<0)return k}return 'plain'}
+function tossPigs(){const r=rand();return{a:onePig(),b:onePig(),special:r<.001?'piggyback':r<.009?'oinker':''}}
+function evaluate({a,b,special}){
+  if(special==='piggyback')return{kind:'piggyback',name:'Piggyback!',pts:0};
+  if(special==='oinker')return{kind:'oinker',name:'Oinker!',pts:0};
+  if(isSide(a)&&isSide(b))return a===b?{kind:'score',name:'Sider',pts:1}:{kind:'pigout',name:'Pig Out!',pts:0};
+  if(a===b)return{kind:'score',name:'Double '+POS[a].n,pts:POS[a].v*4};
+  return{kind:'score',name:[a,b].filter(p=>!isSide(p)).map(p=>POS[p].n).join(' + '),pts:POS[a].v+POS[b].v};
+}
+function newGame(players){return{players:players.map(p=>({id:p.id,name:p.name,bot:p.bot||'',score:0,out:false})),turn:Math.floor(rand()*players.length),turnPts:0,roll:null,n:0,msg:'',log:[],winner:-1}}
+function nextTurn(g){g.turnPts=0;do{g.turn=(g.turn+1)%g.players.length}while(g.players[g.turn].out)}
+function say(g,t){g.msg=t;g.log=[t,...g.log].slice(0,6)}
+function doRoll(g0,roll){
+  const g=structuredClone(g0),p=g.players[g.turn],r=evaluate(roll);g.roll=roll;g.n++;
+  if(r.kind==='score'){g.turnPts+=r.pts;say(g,`${p.name}: ${r.name}, +${r.pts}`);
+    if(p.score+g.turnPts>=100){p.score+=g.turnPts;g.turnPts=0;g.winner=g.turn}}
+  else if(r.kind==='pigout'){say(g,`${p.name} pigged out and lost ${g.turnPts} turn points`);nextTurn(g)}
+  else if(r.kind==='oinker'){p.score=0;say(g,`${p.name} rolled an Oinker and is back to 0`);nextTurn(g)}
+  else{p.out=true;say(g,`${p.name} rolled a Piggyback and is out`);
+    const left=g.players.map((q,i)=>q.out?-1:i).filter(i=>i>=0);
+    if(left.length===1){g.winner=left[0];g.turnPts=0}else nextTurn(g)}
+  return g;
+}
+function doBank(g0){const g=structuredClone(g0),p=g.players[g.turn];p.score+=g.turnPts;say(g,`${p.name} banked ${g.turnPts}`);nextTurn(g);return g}
+function doSkip(g0){const g=structuredClone(g0);say(g,`${g.players[g.turn].name}'s turn was skipped`);nextTurn(g);return g}
+/* ---------- piglet art ---------- */
+let pigN=0;
+function pigSVG(pos){
+  const side=isSide(pos),u='p'+(pigN++);
+  const leg=(x,y,a,far)=>`<g transform="rotate(${a} ${x} ${y})"><rect x="${x-8}" y="${y-6}" width="16" height="35" rx="8" fill="url(#${far?'f':'s'}${u})"/><path d="M${x-8} ${y+21}h16a8 8 0 0 1-16 0z" fill="#8f3f4c"/></g>`;
+  const far=side?leg(62,80,-68,1)+leg(110,76,-68,1):leg(58,75,8,1)+leg(112,73,-6,1);
+  const near=side?leg(48,83,-52)+leg(96,84,-52):leg(44,75,5)+leg(96,78,-3);
+  const art=`${far}<path d="M30 56C14 60 10 43 21 42C30 42 27 53 19 48" fill="none" stroke="#f08c93" stroke-width="5" stroke-linecap="round"/>
+  <path d="M24 62C24 39 46 28 74 28C92 28 101 33 112 33C133 33 146 45 149 54C160 54 161 77 149 78C141 90 124 92 112 90C101 96 87 97 72 96C42 95 24 85 24 62Z" fill="url(#s${u})"/>
+  <ellipse cx="66" cy="44" rx="30" ry="9" fill="url(#h${u})" transform="rotate(-6 66 44)"/>
+  ${near}
+  <path d="M105 42C104 30 108 17 114 17C124 20 130 33 126 46C119 50 110 49 105 42Z" fill="url(#f${u})"/>
+  <ellipse cx="152" cy="66" rx="7.5" ry="11.5" fill="#f7a1a3"/>
+  <ellipse cx="153" cy="61.5" rx="1.8" ry="2.8" fill="#7c2f3d"/><ellipse cx="153" cy="70.5" rx="1.8" ry="2.8" fill="#7c2f3d"/>
+  <circle cx="132" cy="55" r="3.4" fill="#2a1216"/><circle cx="133" cy="53.8" r="1" fill="#fff"/>
+  ${pos==='dot'?'<circle cx="70" cy="63" r="12.5" fill="#1b1014"/>':''}`;
+  const rot={razor:180,trot:0,snout:48,jowl:27,dot:0,plain:0}[pos];
+  return `<svg viewBox="-5 -32 175 175" role="img" aria-label="Pig: ${POS[pos].n}"><defs>
+  <radialGradient id="s${u}" cx=".4" cy=".25" r=".85"><stop offset="0" stop-color="#ffd3cd"/><stop offset=".55" stop-color="#fba6a8"/><stop offset="1" stop-color="#e06f80"/></radialGradient>
+  <linearGradient id="f${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5959c"/><stop offset="1" stop-color="#c95a6e"/></linearGradient>
+  <radialGradient id="h${u}"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <radialGradient id="g${u}"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>
+  <ellipse cx="83" cy="127" rx="72" ry="13" fill="url(#g${u})"/><g transform="translate(0 ${side?14:8}) rotate(${rot} 83 64)">${art}</g></svg>`;
+}
+/* ---------- state ---------- */
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+let mode='local',local=store.get('piglets-local'),names=store.get('piglets-names')||['Player 1','Player 2'];
+let db=null,me=null,dbReady=false,canWrite=null,code='',room=null,unsub=null,busy=false,err='',shown={},animating=false;
+let myName=store.get('piglets-me')||'',joinCode=(location.hash.match(/^#join-(\d{4})$/)||[])[1]||'';
+if(joinCode)mode='online';
+/* ---------- sound (synthesised, starts after the first tap) ---------- */
+let ac=null,muted=!!store.get('piglets-muted'),lastMsg={};
+function unlock(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch{}}
+function tone(f,at,dur,type='sine',vol=.2,end=f){
+  if(!ac||muted)return;const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(end,t+dur);
+  g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(vol,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur+.02)}
+const oink=at=>{tone(190,at,.13,'sawtooth',.18,110);tone(240,at+.16,.2,'sawtooth',.18,100)};
+const sfx={
+  toss(){[0,.11,.25,.52,.68,.8].forEach((t,i)=>tone(320-i*25,t,.05,'triangle',.3,90))},
+  score(){tone(520,0,.1,'triangle');tone(780,.09,.16,'triangle')},
+  big(){[520,660,780,1040].forEach((f,i)=>tone(f,i*.08,.18,'triangle'))},
+  bank(){tone(990,0,.08,'square',.08);tone(1320,.08,.3,'square',.08)},
+  pigout(){oink(0);tone(220,.4,.45,'square',.09,70)},
+  oinker(){oink(0);oink(.4);tone(160,.8,.6,'sawtooth',.15,45)},
+  win(){[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,i*.14,.25,'square',.09));oink(.95)}
+};
+function landed(g){const r=evaluate(g.roll);if(g.winner>=0)sfx.win();else if(r.kind==='score')r.pts>=10?sfx.big():sfx.score();else r.kind==='pigout'?sfx.pigout():sfx.oinker()}
+/* ---------- computer players ---------- */
+const BOTS={'':'Human',cpu:'CPU'},HOLD={cautious:12,balanced:20,bold:30};
+let kinds=store.get('piglets-bots')||[],botTimer=0;
+const botTurn=g=>g&&g.winner<0&&!!g.players[g.turn].bot;
+function runBot(){
+  clearTimeout(botTimer);
+  if(mode!=='local'||animating||!botTurn(local))return;
+  botTimer=setTimeout(()=>{
+    local=local.turnPts>=HOLD[local.players[local.turn].bot]?doBank(local):doRoll(local,tossPigs());
+    store.set('piglets-local',local);render()},1400);
+}
+/* ---------- views ---------- */
+function board(g,mine,extra){
+  const key=mode+':'+code,fresh=shown[key]!==undefined&&g.n>shown[key]&&g.roll;shown[key]=g.n;
+  if(fresh){animating=true;sfx.toss();setTimeout(()=>{animating=false;landed(g);render()},920)}
+  else if(lastMsg[key]!==undefined&&g.msg!==lastMsg[key]&&g.msg.includes(' banked '))sfx.bank();
+  lastMsg[key]=g.msg;
+  const cur=g.players[g.turn],over=g.winner>=0,r=g.roll&&evaluate(g.roll);
+  const hide=animating;
+  const pig=p=>`<div class="pig">${pigSVG(p)}<b>${hide?'':POS[p].n}</b></div>`;
+  const scores=g.players.map((p,i)=>`<div class="p ${i===g.turn&&!over&&!hide?'on':''} ${p.out&&!hide?'out':''}"><div><span>${esc(p.name)}</span><span>${hide?'…':p.score}</span></div><div class="bar"><i style="width:${hide?0:Math.min(100,p.score)}%"></i></div></div>`).join('');
+  const can=mine&&!over&&!animating&&!busy&&!cur.bot;
+  return `<div class="game"><div class="scores">${scores}</div>
+  <div class="pen ${fresh?'toss':''}" id="pen"><div class="pigs">${pig(g.roll?g.roll.a:'trot')}${pig(g.roll?g.roll.b:'trot')}</div>
+  <div class="big result" aria-live="polite">${hide?'Tossing…':r?esc(r.name)+(r.pts?' +'+r.pts:''):'Ready to toss'}</div>
+  <div>${hide?'&nbsp;':esc(g.msg)||'&nbsp;'}</div></div>
+  <div class="card ctl">${over&&!hide?`<div class="big" style="font-size:2rem;text-align:center">${esc(g.players[g.winner].name)} wins!</div>`:
+  `<div class="turnline"><strong>${hide?'&nbsp;':esc(cur.name)+"'s turn"}</strong><span class="big">${hide?'…':g.turnPts} <small>pts</small></span></div>
+  <div class="row actions"><button class="pink" data-act="roll" ${can?'':'disabled'}>Toss piglets</button><button data-act="bank" ${can&&g.turnPts?'':'disabled'}>Bank</button></div>`}${extra}</div>
+  ${g.log.length&&!hide?`<div class="card log"><h2>Recent turns</h2><ul>${g.log.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div>`:''}</div>`;
+}
+function localView(){
+  if(local)return board(local,true,`<div class="row">${local.winner>=0?'<button data-act="again">Play again</button>':''}<button class="ghost" data-act="quit">New players</button></div>`);
+  return `<div class="card"><h2>Who's playing?</h2><p class="muted">2 to 6 players. Pass the device around, or set seats to CPU to play against the computer.</p>
+  ${names.map((n,i)=>`<div class="row" style="flex-wrap:nowrap"><input id="n${i}" data-i="${i}" maxlength="16" value="${esc(n)}" aria-label="Player ${i+1} name"><select id="k${i}" data-k="${i}" aria-label="Player ${i+1} type">${Object.entries(BOTS).map(([k,v])=>`<option value="${k}" ${(kinds[i]?'cpu':'')===k?'selected':''}>${v}</option>`).join('')}</select>${names.length>2?`<button class="ghost" style="flex:0" data-act="del" data-i="${i}" aria-label="Remove player ${i+1}">✕</button>`:''}</div>`).join('')}
+  <div class="row"><button class="ghost" data-act="add" ${names.length>=6?'disabled':''}>Add player</button><button class="pink" data-act="start">Start game</button></div></div>`;
+}
+function onlineView(){
+  if(!dbReady)return '<div class="card"><p class="muted">Connecting…</p></div>';
+  if(!db||!me)return '<div class="card"><p class="muted">Online play isn\'t available in this view. Open the game on claude.ai while signed in. Same-device play still works.</p></div>';
+  const e=err?`<p class="err">${esc(err)}</p>`:'';
+  const ro=canWrite===false?'<p class="err">You have view-only access. Ask the owner to share this game with edit access so you can play.</p>':'';
+  if(!code)return `<div class="card"><h2>Play online</h2><p class="muted">Each player uses their own device. Everyone needs a claude.ai account and permission to play, set in the Share menu.</p>${ro}
+  <input id="myname" maxlength="16" placeholder="Your name" aria-label="Your name" value="${esc(myName)}">
+  <button class="pink" data-act="host" ${busy?'disabled':''}>Create a Pig Pen</button>
+  <div class="row"><input id="jcode" maxlength="4" placeholder="Pen code" aria-label="Pig Pen code" value="${esc(joinCode)}" inputmode="numeric" pattern="[0-9]*"><button data-act="join" ${busy?'disabled':''}>Join Pig Pen</button></div>${e}</div>`;
+  if(!room)return `<div class="card"><p class="muted">Loading Pig Pen ${esc(code)}…</p>${e}<button class="ghost" data-act="leave">Back</button></div>`;
+  const host=room.host===me,seat=room.players.findIndex(p=>p.id===me),leave='<button class="ghost" data-act="leave">Leave</button>';
+  if(!room.game)return `<div class="card"><p class="muted">Send friends this game and your Pig Pen code:</p><div class="big code">${esc(code)}</div>
+  <ul>${room.players.map(p=>`<li>${esc(p.name)}${p.id===room.host?' (host)':''}${p.id===me?' (you)':''}</li>`).join('')}</ul>
+  <p class="muted">${room.players.length} of 6 players</p>
+  <div class="row">${host?`<button class="pink" data-act="begin" ${room.players.length<2||busy?'disabled':''}>Start game</button>`:'<p class="muted">Waiting for the host to start…</p>'}${leave}</div>${e}</div>`;
+  const g=room.game,mine=seat===g.turn;
+  return board(g,mine,`${e}<p class="muted">Pig Pen ${esc(code)}. ${seat<0?'You are watching.':mine?'Your toss.':''}</p><div class="row">${host&&g.winner>=0?'<button data-act="rematch">Play again</button>':''}${host&&!mine&&g.winner<0?'<button class="ghost" data-act="skip">Skip absent player</button>':''}${leave}</div>`);
+}
+function render(){
+  const f=document.activeElement,id=f&&f.id,sel=id&&f.selectionStart;
+  const wasToss=document.querySelector('.pen.toss')&&animating;
+  if(wasToss)return;
+  $app.style.cssText='display:flex;flex-direction:column;gap:14px';
+  $app.innerHTML=`<div class="row tabs"><button data-act="tab" data-m="local" aria-pressed="${mode==='local'}">Same device</button><button data-act="tab" data-m="online" aria-pressed="${mode==='online'}">Online</button></div>`+(mode==='local'?localView():onlineView())+`<button class="ghost" data-act="mute" aria-pressed="${!muted}">Sound: ${muted?'off':'on'}</button>`;
+  document.body.classList.toggle('playing',!!$app.querySelector('.game'));
+  runBot();
+  if(id){const n=document.getElementById(id);if(n){n.focus();try{n.setSelectionRange(sel,sel)}catch{}}}
+}
+/* ---------- online ---------- */
+const ref=c=>db.doc('games/'+c);
+const fail=e=>{err=e&&e.code==='invalid_argument'?'Could not save. You may only have view access; ask the owner for edit access.':'Could not reach the Pig Pen. Try again.'};
+function watch(c){
+  if(unsub)unsub();code=c;room=null;store.set('piglets-code',c);
+  unsub=ref(c).onSnapshot(s=>{if(s.exists){room=s.data();err=''}else if(!s.metadata.fromCache){leave();err='That Pig Pen was not found.'}render()},e=>{fail(e);render()});
+}
+function leave(){if(unsub)unsub();unsub=null;code='';room=null;joinCode='';store.set('piglets-code','')}
+async function guard(fn){if(busy)return;busy=true;err='';render();try{await fn()}catch(e){fail(e)}busy=false;render()}
+const save=patch=>ref(code).set({...structuredClone(room),...patch});
+async function withLock(c,fn){const l=await ref(c).acquire({holder:me,ttlMs:4000});if(!l.acquired){err='Someone else is joining. Try again in a few seconds.';return}await fn(await ref(c).get())}
+/* ---------- input ---------- */
+$app.addEventListener('input',e=>{const t=e.target;
+  if(t.dataset.i!==undefined){names[+t.dataset.i]=t.value;store.set('piglets-names',names)}
+  if(t.id==='myname'){myName=t.value;store.set('piglets-me',myName)}
+  if(t.id==='jcode')joinCode=t.value.replace(/\D/g,'')});
+$app.addEventListener('change',e=>{const k=e.target.dataset.k;if(k===undefined)return;const i=+k;kinds[i]=e.target.value;
+  if(/^(Player|CPU) \d$/.test(names[i]))names[i]=(kinds[i]?'CPU ':'Player ')+(i+1);
+  store.set('piglets-bots',kinds);store.set('piglets-names',names);render()});
+const startLocal=list=>{local=newGame(list.map((q,i)=>({id:'l'+i,name:q.name.trim()||'Player '+(i+1),bot:q.bot?Object.keys(HOLD)[Math.floor(rand()*3)]:''})));shown['local:'+code]=0;store.set('piglets-local',local)};
+$app.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const a=b.dataset.act;unlock();
+  if(a==='mute'){muted=!muted;store.set('piglets-muted',muted);if(!muted)sfx.score()}
+  if(a==='tab'){mode=b.dataset.m;err=''}
+  else if(a==='add'&&names.length<6)names.push('Player '+(names.length+1));
+  else if(a==='del'){names.splice(+b.dataset.i,1);kinds.splice(+b.dataset.i,1);store.set('piglets-bots',kinds);store.set('piglets-names',names)}
+  else if(a==='start')startLocal(names.map((n,i)=>({name:n,bot:kinds[i]||''})));
+  else if(a==='again')startLocal(local.players);
+  else if(a==='quit'){local=null;store.set('piglets-local',null)}
+  else if(a==='leave'){const r=room,c=code;leave();err='';
+    if(r&&!r.game&&r.host!==me)guard(()=>withLock(c,async s=>{const d=s.data();if(d&&!d.game)await ref(c).set({...structuredClone(d),players:d.players.filter(p=>p.id!==me)})}))}
+  else if(a==='roll'||a==='bank'){
+    if(animating)return;
+    const act=g=>a==='roll'?doRoll(g,tossPigs()):doBank(g);
+    if(mode==='local'){local=act(local);store.set('piglets-local',local)}
+    else return guard(()=>save({game:act(room.game)}));
+  }
+  else if(a==='skip')return guard(()=>save({game:doSkip(room.game)}));
+  else if(a==='begin')return guard(()=>withLock(code,async s=>{const d=structuredClone(s.data());await ref(code).set({...d,game:newGame(d.players)})}));
+  else if(a==='rematch')return guard(()=>{shown['online:'+code]=0;const g=newGame(room.players);g.n=0;return save({game:g})});
+  else if(a==='host'){const n=myName.trim();if(!n){err='Enter your name first.'}else return guard(async()=>{
+    let c;do{c=String(Math.floor(rand()*10000)).padStart(4,'0')}while((await ref(c).get()).exists);
+    await ref(c).set({host:me,players:[{id:me,name:n}],game:null});watch(c)})}
+  else if(a==='join'){const n=myName.trim(),c=joinCode;if(!n)err='Enter your name first.';else if(c.length!==4)err='Enter the 4-digit Pig Pen code.';else return guard(()=>withLock(c,async s=>{
+    if(!s.exists){err='That Pig Pen was not found.';return}
+    const d=structuredClone(s.data());
+    if(!d.players.some(p=>p.id===me)){
+      if(d.game){err='That Pig Pen has already started playing.';return}
+      if(d.players.length>=6){err='That Pig Pen is full.';return}
+      d.players.push({id:me,name:n});await ref(c).set(d)}
+    watch(c)}))}
+  render();
+});
+document.getElementById('tips').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='Copied'}
+  catch{const r=document.createRange();r.selectNodeContents(b.parentElement.firstElementChild);getSelection().removeAllRanges();getSelection().addRange(r);b.textContent='Selected'}
+  setTimeout(()=>b.textContent='Copy',1800)});
+render();
+(async()=>{
+  try{
+    const [d,u]=await Promise.all([window.claude?.use('db'),window.claude?.use('user')]);
+    db=d||null;me=u?await u.id():null;canWrite=u?await u.can('data.write'):null;
+  }catch{}
+  dbReady=true;
+  const c=store.get('piglets-code');if(db&&me&&c&&!joinCode)watch(c);
+  render();
+})();
+</script>
+</body>
+</html>
