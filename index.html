@@ -219,7 +219,7 @@ let kinds=store.get('piglets-bots')||[],botTimer=0;
 const botTurn=g=>g&&g.winner<0&&!!g.players[g.turn].bot;
 function runBot(){
   clearTimeout(botTimer);
-  if(mode!=='local'||animating||!botTurn(local))return;
+  if(resume||resumeCode||mode!=='local'||animating||!botTurn(local))return;
   botTimer=setTimeout(()=>{
     local=local.turnPts>=HOLD[local.players[local.turn].bot]?doBank(local):doRoll(local,tossPigs());
     store.set('piglets-local',local);render()},1400);
@@ -245,6 +245,11 @@ function board(g,mine,extra){
   ${g.log.length&&!hide?`<div class="card log"><h2>Recent turns</h2><ul>${g.log.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div>`:''}</div>`;
 }
 let quitArmed=false,quitTimer=0;
+/* reopening the link asks first, so a saved game never traps anyone */
+if(local&&local.winner>=0){local=null;store.set('piglets-local',null)}
+let resume=!!local,resumeCode='';
+const resumeView=()=>`<div class="card"><h2>${resumeCode?'You were in Pig Pen '+esc(resumeCode):'You have a game in progress'}</h2>
+  <div class="row"><button class="pink" data-act="resume">Resume</button><button class="ghost" data-act="drop">Quit game</button></div></div>`;
 function localView(){
   if(local)return board(local,true,`<div class="row">${local.winner>=0?'<button data-act="again">Play again</button>':''}<button class="ghost" data-act="quit">${quitArmed?'Tap again to quit':'Quit game'}</button></div>`);
   return `<div class="card"><h2>Who's playing?</h2><p class="muted">2 to 6 players. Pass the device around, or set seats to CPU to play against the computer.</p>
@@ -329,7 +334,7 @@ function render(){
   const wasToss=document.querySelector('.pen.toss')&&animating;
   if(wasToss)return;
   $app.style.cssText='display:flex;flex-direction:column;gap:14px';
-  $app.innerHTML=`<div class="row tabs"><button data-act="tab" data-m="local" aria-pressed="${mode==='local'}">Same device</button><button data-act="tab" data-m="online" aria-pressed="${mode==='online'}">Online</button></div>`+(mode==='local'?localView():onlineView())+`<button class="ghost" data-act="mute" aria-pressed="${!muted}">Sound: ${muted?'off':'on'}</button>`;
+  $app.innerHTML=resume||resumeCode?resumeView():`<div class="row tabs"><button data-act="tab" data-m="local" aria-pressed="${mode==='local'}">Same device</button><button data-act="tab" data-m="online" aria-pressed="${mode==='online'}">Online</button></div>`+(mode==='local'?localView():onlineView())+`<button class="ghost" data-act="mute" aria-pressed="${!muted}">Sound: ${muted?'off':'on'}</button>`;
   document.body.classList.toggle('playing',!!$app.querySelector('.game'));
   place();
   runBot();
@@ -435,7 +440,13 @@ const startLocal=list=>{local=newGame(list.map((q,i)=>({id:'l'+i,name:q.name.tri
 $app.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const a=b.dataset.act;unlock();
   if(a==='mute'){muted=!muted;store.set('piglets-muted',muted);if(!muted)sfx.score()}
-  if(a==='tab'){mode=b.dataset.m;err=''}
+  if(a==='resume'){resume=false;if(resumeCode){mode='online';watch(resumeCode);resumeCode=''}else mode='local'}
+  else if(a==='drop'){
+    if(resumeCode){const c=resumeCode;resumeCode='';store.set('piglets-code','');const h=store.get('piglets-host');
+      if(h&&h.code===c)store.set('piglets-host',null);
+      else guard(()=>withLock(c,async x=>{const d=x.data();if(d&&!d.game&&d.host!==me)await ref(c).set({...structuredClone(d),players:d.players.filter(q=>q.id!==me)})}).then(()=>{err=''},()=>{}))}
+    else{resume=false;local=null;store.set('piglets-local',null)}}
+  else if(a==='tab'){mode=b.dataset.m;err=''}
   else if(a==='add'&&names.length<6)names.push('Player '+(names.length+1));
   else if(a==='del'){names.splice(+b.dataset.i,1);kinds.splice(+b.dataset.i,1);store.set('piglets-bots',kinds);store.set('piglets-names',names)}
   else if(a==='start')startLocal(names.map((n,i)=>({name:n,bot:kinds[i]||''})));
@@ -485,7 +496,7 @@ render();
     }
   }catch{}
   dbReady=true;
-  const c=store.get('piglets-code');if(db&&me&&c&&!joinCode)watch(c);
+  const c=store.get('piglets-code');if(db&&me&&c&&!joinCode)resumeCode=c;
   render();
 })();
 </script>
