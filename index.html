@@ -94,6 +94,10 @@ summary{cursor:pointer;font-weight:900}
   .pig svg{max-height:45vh}
   .p div{font-size:1.1rem}.p div span:last-child{font-size:1.7rem}
 }
+#msgs{list-style:none;margin:0;padding:0;max-height:190px;overflow-y:auto;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:4px}
+#msgs:empty::before{content:"No messages yet. Say hello.";color:var(--muted)}
+#chatform{flex-wrap:nowrap}#chatform button{flex:0 0 auto}
+#toast{position:fixed;left:16px;right:16px;top:calc(env(safe-area-inset-top,0px) + 8px);margin:auto;max-width:440px;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:14px;font-weight:700;overflow-wrap:anywhere;pointer-events:none;z-index:20}
 </style>
 <style>body{margin:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}main{padding-top:16px!important}[hidden]{display:none!important}</style>
 </head>
@@ -101,6 +105,9 @@ summary{cursor:pointer;font-weight:900}
 <main>
 <h1>Pass the <span>Piglets</span></h1>
 <div id="app"></div>
+<section class="card" id="chat" aria-labelledby="chath" hidden><h2 id="chath">Pen chat</h2><ul id="msgs" aria-live="polite"></ul>
+<form id="chatform" class="row"><input id="say" maxlength="120" placeholder="Message" aria-label="Message" autocomplete="off" enterkeyhint="send"><button class="pink">Send</button></form><p class="err" id="chaterr" hidden></p></section>
+<div id="toast" role="status" hidden></div>
 <details class="card"><summary>Rules and scoring</summary>
 <p class="muted">Toss both piglets and add the points to your turn. Keep tossing or bank them and pass. First to 100 wins.</p>
 <table>
@@ -287,7 +294,36 @@ function place(){
   w.forEach((e,i)=>e.style.transform=`translate(${mid+(i?shift:-shift)}px,${dy[i]}px)`);
 }
 addEventListener('resize',place);
+/* ---------- pen chat ---------- */
+const $chat=document.getElementById('chat'),$msgs=document.getElementById('msgs'),$say=document.getElementById('say'),$toast=document.getElementById('toast');
+let chatCode='',chatUnsub=null,chatDocs=[],chatLoaded=false,seen=null,chatSig='',toastTimer=0,sending=Promise.resolve();
+function syncChat(){
+  if(!p2p&&db&&code!==chatCode){
+    if(chatUnsub)chatUnsub();chatUnsub=null;chatCode=code;chatDocs=[];chatLoaded=false;
+    if(code)chatUnsub=db.collection('chats/'+code+'/by').onSnapshot(q=>{chatDocs=q.docs.map(d=>({id:d.id,msgs:d.data().msgs||[]}));if(!q.metadata.fromCache)chatLoaded=true;syncChat()},()=>{});
+  }
+  const on=mode==='online'&&!!room;$chat.hidden=!on;
+  if(!on){seen=null;chatSig='';$toast.hidden=true;return}
+  const all=p2p?room.chat||[]:chatDocs.flatMap(d=>d.msgs.map(m=>({...m,id:d.id})));
+  const list=all.filter(m=>Number(m.at)>=(room.since||0)-300000).sort((a,b)=>a.at-b.at).slice(-30);
+  const key=m=>m.id+':'+m.at,sig=code+list.map(key).join();
+  if(sig===chatSig&&seen)return;chatSig=sig;
+  if(seen){const m=list.filter(m=>m.id!==me&&!seen.has(key(m))).pop();
+    if(m){$toast.textContent=m.name+': '+m.text;$toast.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$toast.hidden=true,3500);tone(880,0,.12);tone(1175,.1,.14)}}
+  if(p2p||chatLoaded)seen=new Set(list.map(key));
+  $msgs.innerHTML=list.map(m=>`<li><strong>${esc(m.name)}${m.id===me?' (you)':''}:</strong> ${esc(m.text)}</li>`).join('');
+  $msgs.scrollTop=$msgs.scrollHeight;
+}
+document.getElementById('chatform').addEventListener('submit',e=>{
+  e.preventDefault();unlock();const text=$say.value.trim().slice(0,120);if(!text||!room)return;$say.value='';
+  const seat=room.players.find(p=>p.id===me),msg={name:(seat?seat.name:myName.trim()||'Guest').slice(0,16),text,at:Date.now()},c=code,oops=document.getElementById('chaterr');
+  sending=sending.then(async()=>{oops.hidden=true;
+    if(p2p)db.say(msg);
+    else{const own=chatDocs.find(d=>d.id===me),msgs=[...(own?own.msgs:[]),msg].slice(-15);await db.doc('chats/'+c+'/by/'+me).set({msgs})}
+  }).catch(()=>{oops.textContent='Message not sent. Try again.';oops.hidden=false;$say.value=text});
+});
 function render(){
+  syncChat();
   const f=document.activeElement,id=f&&f.id,sel=id&&f.selectionStart;
   const wasToss=document.querySelector('.pen.toss')&&animating;
   if(wasToss)return;
@@ -320,6 +356,9 @@ function peerStore(){
     }else if(d.game&&doc.game.players[doc.game.turn].id===from)doc={...doc,game:d.game};
     save();notify();
   }
+  const addChat=(from,m)=>{if(!doc||!m)return;
+    const msg={id:from,name:String(m.name).slice(0,16),text:String(m.text).slice(0,120),at:Date.now()};
+    doc={...doc,chat:[...(doc.chat||[]),msg].slice(-30)};save();notify()};
   const startHost=(c,d)=>new Promise((ok,no)=>{
     const pr=new Peer(PRE+c,window.PEER_OPTS);peer=pr;cur=c;
     pr.on('open',()=>{hosting=true;doc=d;save();ok()});
@@ -327,7 +366,7 @@ function peerStore(){
     pr.on('disconnected',()=>{if(peer===pr&&!pr.destroyed)setTimeout(()=>{if(peer===pr&&!pr.destroyed)pr.reconnect()},2000)});
     pr.on('connection',k=>{
       k.on('open',()=>{conns.add(k);k.send({doc})});
-      k.on('data',m=>{const from=k.metadata&&k.metadata.id;if(from&&from!==doc.host){accept(from,m.set);broadcast()}});
+      k.on('data',m=>{const from=k.metadata&&k.metadata.id;if(from&&from!==doc.host){if(m.chat)addChat(from,m.chat);else accept(from,m.set);broadcast()}});
       k.on('close',()=>conns.delete(k));
     });
   });
@@ -354,10 +393,12 @@ function peerStore(){
     if(cur===c&&pending)return pending;
     close();cur=c;const p=open(c).finally(()=>{if(pending===p)pending=null});return pending=p;
   }
-  return{doc(path){const c=path.split('/')[1];return{
+  return{
+    say(m){if(hosting){addChat(me,m);broadcast()}else if(conn&&conn.open)conn.send({chat:m});else throw new Error('not connected')},
+    doc(path){const c=path.split('/')[1];return{
     async get(){await connect(c);return cur===c?snap():{exists:false,data:()=>undefined,metadata:{fromCache:false}}},
     async set(d){
-      if(cur===c&&hosting){doc=structuredClone(d);save();notify();broadcast();return}
+      if(cur===c&&hosting){doc={...structuredClone(d),chat:doc?doc.chat:[]};save();notify();broadcast();return}
       if(cur===c&&conn&&conn.open){conn.send({set:d});doc=structuredClone(d);notify();
         setTimeout(()=>{if(!subs.size&&cur===c)close()},800);return}
       if(d.host!==me)throw new Error('not connected');
@@ -412,7 +453,7 @@ $app.addEventListener('click',e=>{
   else if(a==='rematch')return guard(()=>{shown['online:'+code]=0;const g=newGame(room.players);g.n=0;return save({game:g})});
   else if(a==='host'){const n=myName.trim();if(!n){err='Enter your name first.'}else return guard(async()=>{
     let c;do{c=String(Math.floor(rand()*10000)).padStart(4,'0')}while((await ref(c).get()).exists);
-    await ref(c).set({host:me,players:[{id:me,name:n}],game:null});watch(c)})}
+    await ref(c).set({host:me,since:Date.now(),players:[{id:me,name:n}],game:null});watch(c)})}
   else if(a==='join'){const n=myName.trim(),c=joinCode;if(!n)err='Enter your name first.';else if(c.length!==4)err='Enter the 4-digit Pig Pen code.';else return guard(()=>withLock(c,async s=>{
     if(!s.exists){err='That Pig Pen was not found.';return}
     const d=structuredClone(s.data());
