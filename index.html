@@ -244,8 +244,9 @@ function board(g,mine,extra){
   <div class="row actions"><button class="pink" data-act="roll" ${can?'':'disabled'}>Toss piglets</button><button data-act="bank" ${can&&g.turnPts?'':'disabled'}>Bank</button></div>`}${extra}</div>
   ${g.log.length&&!hide?`<div class="card log"><h2>Recent turns</h2><ul>${g.log.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div>`:''}</div>`;
 }
+let quitArmed=false,quitTimer=0;
 function localView(){
-  if(local)return board(local,true,`<div class="row">${local.winner>=0?'<button data-act="again">Play again</button>':''}<button class="ghost" data-act="quit">New players</button></div>`);
+  if(local)return board(local,true,`<div class="row">${local.winner>=0?'<button data-act="again">Play again</button>':''}<button class="ghost" data-act="quit">${quitArmed?'Tap again to quit':'Quit game'}</button></div>`);
   return `<div class="card"><h2>Who's playing?</h2><p class="muted">2 to 6 players. Pass the device around, or set seats to CPU to play against the computer.</p>
   ${names.map((n,i)=>`<div class="row" style="flex-wrap:nowrap"><input id="n${i}" data-i="${i}" maxlength="16" value="${esc(n)}" aria-label="Player ${i+1} name"><select id="k${i}" data-k="${i}" aria-label="Player ${i+1} type">${Object.entries(BOTS).map(([k,v])=>`<option value="${k}" ${(kinds[i]?'cpu':'')===k?'selected':''}>${v}</option>`).join('')}</select>${names.length>2?`<button class="ghost" style="flex:0" data-act="del" data-i="${i}" aria-label="Remove player ${i+1}">✕</button>`:''}</div>`).join('')}
   <div class="row"><button class="ghost" data-act="add" ${names.length>=6?'disabled':''}>Add player</button><button class="pink" data-act="start">Start game</button></div></div>`;
@@ -439,7 +440,9 @@ $app.addEventListener('click',e=>{
   else if(a==='del'){names.splice(+b.dataset.i,1);kinds.splice(+b.dataset.i,1);store.set('piglets-bots',kinds);store.set('piglets-names',names)}
   else if(a==='start')startLocal(names.map((n,i)=>({name:n,bot:kinds[i]||''})));
   else if(a==='again')startLocal(local.players);
-  else if(a==='quit'){local=null;store.set('piglets-local',null)}
+  else if(a==='quit'){
+    if(local.winner<0&&!quitArmed){quitArmed=true;quitTimer=setTimeout(()=>{quitArmed=false;render()},3000)}
+    else{clearTimeout(quitTimer);quitArmed=false;local=null;store.set('piglets-local',null)}}
   else if(a==='leave'){const r=room,c=code;leave();err='';
     if(r&&!r.game&&r.host!==me)guard(()=>withLock(c,async s=>{const d=s.data();if(d&&!d.game)await ref(c).set({...structuredClone(d),players:d.players.filter(p=>p.id!==me)})}))}
   else if(a==='roll'||a==='bank'){
