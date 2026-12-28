@@ -105,7 +105,8 @@ summary{cursor:pointer;font-weight:900}
 <main>
 <h1>Pass the <span>Piglets</span></h1>
 <div id="app"></div>
-<section class="card" id="chat" aria-labelledby="chath" hidden><h2 id="chath">Pen Pals</h2><ul id="msgs" aria-live="polite"></ul>
+<section class="card" id="chat" aria-labelledby="chath" hidden><h2 id="chath">Pen Pals</h2><div id="voice" hidden><div class="row"><button type="button" id="vjoin">Join voice</button><button type="button" class="ghost" id="vmute" hidden>Mute mic</button></div>
+<p class="muted" id="vstat" role="status"></p><div id="vaudio"></div></div><ul id="msgs" aria-live="polite"></ul>
 <form id="chatform" class="row"><input id="say" maxlength="120" placeholder="Message" aria-label="Message" autocomplete="off" enterkeyhint="send"><button class="pink">Send</button></form><p class="err" id="chaterr" hidden></p></section>
 <div id="toast" role="status" hidden></div>
 <details class="card"><summary>Rules and scoring</summary>
@@ -331,8 +332,63 @@ document.getElementById('chatform').addEventListener('submit',e=>{
     else{const own=chatDocs.find(d=>d.id===me),msgs=[...(own?own.msgs:[]),msg].slice(-15);await db.doc('chats/'+c+'/by/'+me).set({msgs})}
   }).catch(()=>{oops.textContent='Message not sent. Try again.';oops.hidden=false;$say.value=text});
 });
+/* ---------- voice (phone to phone only, off until you tap Join) ---------- */
+const $v=id=>document.getElementById(id);
+let vStream=null,vPeer=null,vPid='',vCalls=new Map(),vCode='',vMuted=false,vBusy=false,vSent=0,vNote='';
+function dropCall(id){const c=vCalls.get(id);if(!c)return;vCalls.delete(id);c.call.close();if(c.audio)c.audio.remove()}
+function stopVoice(tell){
+  if(tell&&vPid)try{db.voice(null)}catch{}
+  [...vCalls.keys()].forEach(dropCall);
+  if(vStream)vStream.getTracks().forEach(t=>t.stop());
+  const old=vPeer;vStream=vPeer=null;vPid='';vCode='';vMuted=false;vBusy=false;vSent=0;if(old)old.destroy();
+}
+function hook(id,call){
+  const entry={call,pid:call.peer,audio:null};vCalls.set(id,entry);
+  call.on('stream',st=>{if(vCalls.get(id)!==entry)return;
+    if(!entry.audio){entry.audio=document.createElement('audio');entry.audio.autoplay=true;entry.audio.setAttribute('playsinline','');$v('vaudio').append(entry.audio)}
+    entry.audio.srcObject=st;entry.audio.play().catch(()=>{vNote='Tap anywhere to hear the others.';drawVoice()})});
+  const gone=()=>{if(vCalls.get(id)!==entry)return;dropCall(id);drawVoice();setTimeout(syncVoice,3000)};
+  call.on('close',gone);call.on('error',gone);
+}
+function drawVoice(){
+  const on=!!vStream;
+  $v('vjoin').textContent=vBusy?'Starting…':on?'Leave voice':'Join voice';$v('vjoin').disabled=vBusy;
+  $v('vmute').hidden=!on;$v('vmute').textContent=vMuted?'Unmute mic':'Mute mic';$v('vmute').setAttribute('aria-pressed',vMuted);
+  const names=room?room.players.filter(q=>q.id!==me&&(room.voice||{})[q.id]).map(q=>q.name):[];
+  $v('vstat').textContent=vNote||(on?(vMuted?'Your mic is muted. ':'Your mic is on. ')+(names.length?'In voice with '+names.join(', ')+'.':'Waiting for others to join voice.'):names.length?names.join(', ')+(names.length>1?' are':' is')+' in voice.':'Headphones help if you are in the same room.');
+}
+function syncVoice(){
+  const seated=p2p&&mode==='online'&&!!room&&room.players.some(q=>q.id===me);
+  $v('voice').hidden=!seated;
+  if(!seated||vCode&&vCode!==code){if(vStream||vPeer){stopVoice(!!room);vNote=''}if(!seated)return}
+  if(vStream&&vPid){
+    const roster=room.voice||{};
+    if(roster[me]!==vPid&&Date.now()-vSent>3000){vSent=Date.now();try{db.voice(vPid)}catch{}}
+    for(const [id,c] of vCalls)if(roster[id]!==c.pid)dropCall(id);
+    /* one side places each call, so two phones never ring each other at once */
+    for(const q of room.players){const pid=roster[q.id];if(q.id!==me&&pid&&!vCalls.has(q.id)&&me<q.id){const call=vPeer.call(pid,vStream);if(call)hook(q.id,call)}}
+  }
+  drawVoice();
+}
+async function joinVoice(){
+  if(vBusy)return;vNote='';
+  if(vStream){stopVoice(true);drawVoice();return}
+  vBusy=true;vCode=code;drawVoice();const c=code;
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    if(c!==code){st.getTracks().forEach(t=>t.stop());vBusy=false;return}
+    vStream=st;const pr=new Peer(window.PEER_OPTS);vPeer=pr;
+    pr.on('open',id=>{if(vPeer!==pr)return;vPid=id;vBusy=false;vSent=0;syncVoice()});
+    pr.on('call',call=>{const roster=room&&room.voice||{},from=Object.keys(roster).find(k=>roster[k]===call.peer);
+      if(vPeer!==pr||!from){call.close();return}dropCall(from);call.answer(vStream);hook(from,call)});
+    pr.on('error',e=>{if(vPeer!==pr||e.type==='peer-unavailable')return;stopVoice(true);vNote='Voice could not connect. Try again.';drawVoice()});
+  }catch(e){stopVoice(false);vNote=e&&e.name==='NotAllowedError'?'Microphone access was blocked. Allow it in your browser settings, then try again.':'No microphone is available here.';drawVoice()}
+}
+$v('vjoin').addEventListener('click',()=>{unlock();joinVoice()});
+$v('vmute').addEventListener('click',()=>{vMuted=!vMuted;vStream.getAudioTracks().forEach(t=>t.enabled=!vMuted);drawVoice()});
+document.addEventListener('click',()=>{if(vNote.startsWith('Tap anywhere')){vNote='';vCalls.forEach(c=>c.audio&&c.audio.play().catch(()=>{}));drawVoice()}});
 function render(){
-  syncChat();
+  syncChat();syncVoice();
   const f=document.activeElement,id=f&&f.id,sel=id&&f.selectionStart;
   const wasToss=document.querySelector('.pen.toss')&&animating;
   if(wasToss)return;
@@ -368,15 +424,19 @@ function peerStore(){
   const addChat=(from,m)=>{if(!doc||!m)return;
     const msg={id:from,name:String(m.name).slice(0,16),text:String(m.text).slice(0,120),at:Date.now()};
     doc={...doc,chat:[...(doc.chat||[]),msg].slice(-30)};save();notify()};
+  const setVoice=(from,pid)=>{if(!doc||!doc.players.some(q=>q.id===from))return;
+    const voice={...doc.voice};if(pid)voice[from]=String(pid).slice(0,64);else delete voice[from];
+    doc={...doc,voice};save();notify()};
   const startHost=(c,d)=>new Promise((ok,no)=>{
     const pr=new Peer(PRE+c,window.PEER_OPTS);peer=pr;cur=c;
-    pr.on('open',()=>{hosting=true;doc=d;save();ok()});
+    pr.on('open',()=>{hosting=true;doc={...d,voice:{}};save();ok()});
     pr.on('error',e=>{if(!hosting){pr.destroy();no(e)}});
     pr.on('disconnected',()=>{if(peer===pr&&!pr.destroyed)setTimeout(()=>{if(peer===pr&&!pr.destroyed)pr.reconnect()},2000)});
     pr.on('connection',k=>{
       k.on('open',()=>{conns.add(k);k.send({doc})});
-      k.on('data',m=>{const from=k.metadata&&k.metadata.id;if(from&&from!==doc.host){if(m.chat)addChat(from,m.chat);else accept(from,m.set);broadcast()}});
-      k.on('close',()=>conns.delete(k));
+      k.on('data',m=>{const from=k.metadata&&k.metadata.id;if(from&&from!==doc.host){if(m.chat)addChat(from,m.chat);else if('voice' in m)setVoice(from,m.voice);else accept(from,m.set);broadcast()}});
+      k.on('close',()=>{conns.delete(k);const from=k.metadata&&k.metadata.id;
+        if(from&&![...conns].some(x=>x.metadata&&x.metadata.id===from)){setVoice(from,null);broadcast()}});
     });
   });
   const startGuest=c=>new Promise((ok,no)=>{
@@ -403,11 +463,12 @@ function peerStore(){
     close();cur=c;const p=open(c).finally(()=>{if(pending===p)pending=null});return pending=p;
   }
   return{
+    voice(pid){if(hosting){setVoice(me,pid);broadcast()}else if(conn&&conn.open)conn.send({voice:pid})},
     say(m){if(hosting){addChat(me,m);broadcast()}else if(conn&&conn.open)conn.send({chat:m});else throw new Error('not connected')},
     doc(path){const c=path.split('/')[1];return{
     async get(){await connect(c);return cur===c?snap():{exists:false,data:()=>undefined,metadata:{fromCache:false}}},
     async set(d){
-      if(cur===c&&hosting){doc={...structuredClone(d),chat:doc?doc.chat:[]};save();notify();broadcast();return}
+      if(cur===c&&hosting){doc={...structuredClone(d),chat:doc?doc.chat:[],voice:doc?doc.voice:{}};save();notify();broadcast();return}
       if(cur===c&&conn&&conn.open){conn.send({set:d});doc=structuredClone(d);notify();
         setTimeout(()=>{if(!subs.size&&cur===c)close()},800);return}
       if(d.host!==me)throw new Error('not connected');
