@@ -117,9 +117,9 @@ summary{cursor:pointer;font-weight:900}
 <summary><svg width="18" height="22" viewBox="0 0 18 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="4" y="1.5" width="10" height="3.5" rx="1"/><path d="M5 5v2C3 8 2 9 2 11v7a2.5 2.5 0 0 0 2.5 2.5h9A2.5 2.5 0 0 0 16 18v-7c0-2-1-3-3-4V5"/><circle cx="9" cy="14" r="3"/></svg> Tip jar</summary>
 <div class="tipbox">
 <div class="tip"><a href="https://venmo.com/u/maltenburger" target="_blank" rel="noopener">Venmo @maltenburger</a><button data-copy="@maltenburger">Copy</button></div>
-<div class="tip"><span>PayPal: michael.altenburger@gmail.com</span><button data-copy="michael.altenburger@gmail.com">Copy</button></div>
 </div></details>
 </main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script>
 const $app=document.getElementById('app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -240,10 +240,10 @@ function localView(){
 }
 function onlineView(){
   if(!dbReady)return '<div class="card"><p class="muted">Connecting…</p></div>';
-  if(!db||!me)return '<div class="card"><p class="muted">Online play isn\'t available in this view. Open the game on claude.ai while signed in. Same-device play still works.</p></div>';
+  if(!db||!me)return '<div class="card"><p class="muted">Online play isn\'t available right now. Check your connection and reload. Same-device play still works.</p></div>';
   const e=err?`<p class="err">${esc(err)}</p>`:'';
   const ro=canWrite===false?'<p class="err">You have view-only access. Ask the owner to share this game with edit access so you can play.</p>':'';
-  if(!code)return `<div class="card"><h2>Play online</h2><p class="muted">Each player uses their own device. Everyone needs a claude.ai account and permission to play, set in the Share menu.</p>${ro}
+  if(!code)return `<div class="card"><h2>Play online</h2><p class="muted">${p2p?'Phone to phone: each player uses their own. The host keeps this page open and the screen on.':'Each player uses their own device. Everyone needs a claude.ai account and permission to play, set in the Share menu.'}</p>${ro}
   <input id="myname" maxlength="16" placeholder="Your name" aria-label="Your name" value="${esc(myName)}">
   <button class="pink" data-act="host" ${busy?'disabled':''}>Create a Pig Pen</button>
   <div class="row"><input id="jcode" maxlength="4" placeholder="Pen code" aria-label="Pig Pen code" value="${esc(joinCode)}" inputmode="numeric" pattern="[0-9]*"><button data-act="join" ${busy?'disabled':''}>Join Pig Pen</button></div>${e}</div>`;
@@ -265,6 +265,78 @@ function render(){
   document.body.classList.toggle('playing',!!$app.querySelector('.game'));
   runBot();
   if(id){const n=document.getElementById(id);if(n){n.focus();try{n.setSelectionRange(sel,sel)}catch{}}}
+}
+/* ---------- phone to phone (used outside claude.ai) ----------
+   The host's phone holds the game. Guests connect straight to it; a public PeerJS server only introduces them.
+   It offers the same calls as the claude.ai store, so the rest of the game does not care which is in use. */
+let p2p=false;
+function peerStore(){
+  const PRE='pass-the-piglets-pen-',subs=new Set();let cur='',peer=null,conn=null,conns=new Set(),doc=null,hosting=false,pending=null;
+  const snap=()=>({exists:!!doc,data:()=>structuredClone(doc),metadata:{fromCache:false}});
+  const notify=()=>subs.forEach(f=>f(snap()));
+  const note=t=>{err=t;render()};
+  const close=()=>{const old=peer;peer=conn=null;conns=new Set();doc=null;hosting=false;pending=null;cur='';if(old)old.destroy()};
+  const save=()=>store.set('piglets-host',{code:cur,doc});
+  const broadcast=()=>conns.forEach(c=>c.send({doc}));
+  function accept(from,d){ /* the host checks what a guest asks to change */
+    if(!d||!doc)return;
+    if(!doc.game){
+      if(d.game)return;
+      const q=d.players.find(x=>x.id===from),rest=doc.players.filter(x=>x.id!==from);
+      if(!q)doc={...doc,players:rest};
+      else if(!doc.players.some(x=>x.id===from)&&rest.length<6)doc={...doc,players:[...doc.players,{id:from,name:String(q.name).slice(0,16)}]};
+    }else if(d.game&&doc.game.players[doc.game.turn].id===from)doc={...doc,game:d.game};
+    save();notify();
+  }
+  const startHost=(c,d)=>new Promise((ok,no)=>{
+    const pr=new Peer(PRE+c,window.PEER_OPTS);peer=pr;cur=c;
+    pr.on('open',()=>{hosting=true;doc=d;save();ok()});
+    pr.on('error',e=>{if(!hosting){pr.destroy();no(e)}});
+    pr.on('disconnected',()=>{if(peer===pr&&!pr.destroyed)setTimeout(()=>{if(peer===pr&&!pr.destroyed)pr.reconnect()},2000)});
+    pr.on('connection',k=>{
+      k.on('open',()=>{conns.add(k);k.send({doc})});
+      k.on('data',m=>{const from=k.metadata&&k.metadata.id;if(from&&from!==doc.host){accept(from,m.set);broadcast()}});
+      k.on('close',()=>conns.delete(k));
+    });
+  });
+  const startGuest=c=>new Promise((ok,no)=>{
+    const pr=new Peer(window.PEER_OPTS);peer=pr;cur=c;let done=false;
+    const end=(v,e)=>{if(done)return;done=true;clearTimeout(t);e?no(e):ok(v)};
+    const t=setTimeout(()=>{if(peer===pr)close();end(false,new Error('timeout'))},15000);
+    pr.on('open',()=>{const k=pr.connect(PRE+c,{metadata:{id:me},reliable:true});conn=k;
+      k.on('data',m=>{if(peer!==pr)return;doc=m.doc;err='';end(true);notify()});
+      k.on('close',()=>{if(peer===pr&&subs.size){note('Lost the host. Reconnecting…');retry(c)}});
+    });
+    pr.on('error',e=>{if(e.type==='peer-unavailable'){const had=!!doc;if(peer===pr)close();end(false);if(had&&subs.size)retry(c)}else{if(!done&&peer===pr)close();end(false,e)}});
+  });
+  const retry=c=>setTimeout(()=>{if(!subs.size||code!==c||conn&&conn.open)return;close();note('Lost the host. Reconnecting…');connect(c).then(found=>{if(!found)retry(c)},()=>retry(c))},3000);
+  async function open(c){
+    const saved=store.get('piglets-host');
+    if(saved&&saved.code===c&&saved.doc&&saved.doc.host===me){
+      for(let i=0;;i++){try{await startHost(c,saved.doc);notify();return true}catch(e){if(i>5)throw e;await new Promise(r=>setTimeout(r,2000))}}
+    }
+    return startGuest(c);
+  }
+  function connect(c){
+    if(cur===c&&(hosting||conn&&conn.open))return Promise.resolve(true);
+    if(cur===c&&pending)return pending;
+    close();cur=c;const p=open(c).finally(()=>{if(pending===p)pending=null});return pending=p;
+  }
+  return{doc(path){const c=path.split('/')[1];return{
+    async get(){await connect(c);return cur===c?snap():{exists:false,data:()=>undefined,metadata:{fromCache:false}}},
+    async set(d){
+      if(cur===c&&hosting){doc=structuredClone(d);save();notify();broadcast();return}
+      if(cur===c&&conn&&conn.open){conn.send({set:d});doc=structuredClone(d);notify();
+        setTimeout(()=>{if(!subs.size&&cur===c)close()},800);return}
+      if(d.host!==me)throw new Error('not connected');
+      close();await startHost(c,structuredClone(d));
+    },
+    async acquire(){return{acquired:true}},
+    onSnapshot(next,fail){subs.add(next);
+      connect(c).then(()=>{if(subs.has(next))next(snap())},e=>{if(subs.has(next))fail(e)});
+      return()=>{subs.delete(next);if(!subs.size){if(hosting)store.set('piglets-host',null);close()}};
+    }
+  }}};
 }
 /* ---------- online ---------- */
 const ref=c=>db.doc('games/'+c);
@@ -327,8 +399,14 @@ document.getElementById('tips').addEventListener('click',async e=>{
 render();
 (async()=>{
   try{
-    const [d,u]=await Promise.all([window.claude?.use('db'),window.claude?.use('user')]);
-    db=d||null;me=u?await u.id():null;canWrite=u?await u.can('data.write'):null;
+    if(window.claude?.use){
+      const [d,u]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);
+      db=d||null;me=u?await u.id():null;canWrite=u?await u.can('data.write'):null;
+    }else if(window.Peer){
+      p2p=true;me=store.get('piglets-id');
+      if(!me){me='g'+Math.floor(rand()*1e12).toString(36);store.set('piglets-id',me)}
+      db=peerStore();
+    }
   }catch{}
   dbReady=true;
   const c=store.get('piglets-code');if(db&&me&&c&&!joinCode)watch(c);
