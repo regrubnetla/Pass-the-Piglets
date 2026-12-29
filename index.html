@@ -111,6 +111,9 @@ summary{cursor:pointer;font-weight:900}
 .twinkle{animation:twinkle 1.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes twinkle{0%,100%{opacity:.25;transform:scale(.6)}50%{opacity:1;transform:scale(1.15)}}
 @media (prefers-reduced-motion:reduce){.twinkle{animation:none}}
+.disco{opacity:.8;animation:disco 2s linear infinite}
+@keyframes disco{to{filter:hue-rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.disco{animation:none}}
 </style>
 <style>body{margin:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}main{padding-top:16px!important}[hidden]{display:none!important}</style>
 </head>
@@ -193,13 +196,18 @@ const COSTUMES={
   ellie:star(20,20,13,0)+star(62,4,9,.4)+star(150,20,14,.8)+star(166,92,9,.2)+star(12,96,10,.6)+star(56,58,8,1)+star(90,76,7,.3)+star(78,42,6,.7)+star(118,62,6,.5),
   steve:`<path d="M112 74Q128 86 144 76L160 76Q166 90 157 93Q163 106 150 108Q151 122 137 117Q130 130 121 116Q108 120 110 105Q99 100 108 90Q102 78 112 74Z" fill="#6b4226" stroke="#3f2414" stroke-width="2.5" stroke-linejoin="round"/><path d="M118 90q4 10 2 18M132 92q2 12 4 18M146 90q0 8-3 12" fill="none" stroke="#a8754d" stroke-width="2.5" stroke-linecap="round"/><path d="M139 78q10-7 20 2q-10 6-20-2z" fill="#4d2d18"/>`,
   mike:`<path d="M112 49L124 50M141 50L157 57" stroke="#111" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M122 46h20l-2 12q-8 8-15 0zM145 49h13l-1 10q-5 6-10 0z" fill="#111" stroke="#111" stroke-width="3" stroke-linejoin="round"/><path d="M127 50l7 0M149 53l4 0" stroke="#7fd0ff" stroke-width="2.5" stroke-linecap="round"/>`,
+  logan:'<g class="disco"><path d="M24 62C24 39 46 28 74 28C92 28 101 33 112 33C133 33 146 45 149 54C160 54 161 77 149 78C141 90 124 92 112 90C101 96 87 97 72 96C42 95 24 85 24 62Z" fill="url(#mirror)"/></g>'+star(30,14,12,0)+star(80,6,8,.5)+star(150,18,13,.9)+star(166,96,9,.3)+star(10,92,9,.7)+star(62,52,9,.2)+star(104,70,8,.8)+'<circle cx="132" cy="55" r="3.4" fill="#111"/>',
   derek:`<path d="M108 34Q96 18 101 0Q108 18 122 27Z M128 36Q142 22 141 4Q153 22 140 43Z" fill="#2a0d10" stroke="#ffb3a8" stroke-width="2" stroke-linejoin="round"/><path d="M26 58Q4 62 8 30" fill="none" stroke="#8d0f16" stroke-width="5" stroke-linecap="round"/><path d="M8 14L19 34L8 29L-2 35Z" fill="#8d0f16"/><path d="M123 45l17 6" stroke="#2a0d10" stroke-width="4" stroke-linecap="round"/><circle cx="132" cy="55" r="2.6" fill="#ffd21f"/>`
 };
 function penPig(name){
   const who=String(name).trim().toLowerCase(),extra=COSTUMES[Object.hasOwn(COSTUMES,who)?who:''];
   let svg=pigSVG('trot');if(!extra)return svg;
   if(who==='derek')svg=svg.replace(/#ffd3cd/g,'#ff7a66').replace(/#fba6a8/g,'#e0312b').replace(/#e06f80|#c95a6e/g,'#8d0f16').replace(/#f5959c|#f7a1a3|#f08c93/g,'#c92a26');
-  return svg.replace(/<\/g><\/g><\/svg>$/,extra+'</g></g></svg>');
+  let art=extra;
+  if(who==='logan'){const id='mirror'+(pigN++);
+    svg=svg.replace(/#ffd3cd/g,'#ffffff').replace(/#fba6a8/g,'#b9c4d6').replace(/#e06f80|#c95a6e/g,'#6d7890').replace(/#f5959c|#f7a1a3|#f08c93/g,'#a9b4c8').replace('<defs>',`<defs><pattern id="${id}" width="20" height="20" patternUnits="userSpaceOnUse"><path fill="#eef3ff" d="M1 1h8v8h-8z"/><path fill="#6fe3ff" d="M11 1h8v8h-8z"/><path fill="#ff7ad9" d="M1 11h8v8h-8z"/><path fill="#9aa6bd" d="M11 11h8v8h-8z"/></pattern>`);
+    art=extra.replace('url(#mirror)',`url(#${id})`)}
+  return svg.replace(/<\/g><\/g><\/svg>$/,art+'</g></g></svg>');
 }
 let pigN=0;
 function pigSVG(pos){
@@ -325,7 +333,7 @@ function onlineView(){
   if(!db||!me)return '<div class="card"><p class="muted">Online play isn\'t available right now. Check your connection and reload. Same-device play still works.</p></div>';
   const e=err?`<p class="err">${esc(err)}</p>`:'';
   const ro=canWrite===false?'<p class="err">You have view-only access. Ask the owner to share this game with edit access so you can play.</p>':'';
-  if(!code)return `<div class="card"><h2>Play online</h2>${joinCode?`<p style="margin:0;font-weight:900">You're invited to Pig Pen ${esc(joinCode)}. Enter your name and tap Join Pig Pen.</p>`:''}<p class="muted">${p2p?'Phone to phone: each player uses their own. The host keeps this page open and the screen on.':'Each player uses their own device. Everyone needs a claude.ai account and permission to play, set in the Share menu.'}</p>${ro}
+  if(!code)return `<div class="card"><h2>Play online</h2>${joinCode?`<p style="margin:0;font-weight:900">You're invited to Pig Pen ${esc(joinCode)}. Enter your name and tap Join Pig Pen.</p>`:''}<p class="muted">${fb?'Each player uses their own phone or computer. Share the code or the invite link.':p2p?'Phone to phone: each player uses their own. The host keeps this page open and the screen on.':'Each player uses their own device. Everyone needs a claude.ai account and permission to play, set in the Share menu.'}</p>${ro}
   <input id="myname" maxlength="16" placeholder="Your name" aria-label="Your name" value="${esc(myName)}">
   <label class="muted" for="wait">Join timer</label>
   <select id="wait" style="max-width:100%">${[0,1,3,5].map(m=>`<option value="${m}" ${m===waitMin?'selected':''}>${m?m+(m>1?' minutes':' minute'):'No timer'}</option>`).join('')}</select>
@@ -544,9 +552,43 @@ function peerStore(){
     }
   }}};
 }
+/* ---------- Firebase (outside claude.ai, once a config is filled in) ----------
+   Each Pig Pen lives at pens/<code> in a Realtime Database, so it no longer depends on the host's phone. */
+const FIREBASE_CONFIG=/*FIREBASE-START*/null/*FIREBASE-END*/;
+let fb=false;
+const loadScript=src=>new Promise((ok,no)=>{const t=document.createElement('script');t.src=src;t.onload=ok;t.onerror=no;document.head.append(t)});
+function fireStore(root){
+  const wait=p=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),12000))]);
+  const pen=c=>root.ref('pens/'+c);
+  /* the room is kept as one JSON string, because the database drops empty lists and blank values */
+  const room=v=>v&&v.state?{...JSON.parse(v.state),voice:v.voice||{},chat:Object.values(v.chat||{})}:null;
+  const snap=v=>{const d=room(v);return{exists:!!d,data:()=>structuredClone(d),metadata:{fromCache:false}}};
+  let cur='';
+  return{
+    doc(path){const c=path.split('/')[1],ref=pen(c);return{
+      async get(){return snap((await wait(ref.once('value'))).val())},
+      async set(d){const{chat,voice,...state}=d;cur=c;await wait(ref.child('state').set(JSON.stringify(state)));await ref.child('lock').remove()},
+      async acquire({holder}){
+        for(let i=0;i<10;i++){
+          const r=await wait(ref.child('lock').transaction(l=>!l||l.by===holder||l.until<Date.now()?{by:holder,until:Date.now()+4000}:undefined));
+          if(r.committed)return{acquired:true};
+          await new Promise(ok=>setTimeout(ok,500));
+        }
+        return{acquired:false};
+      },
+      onSnapshot(next,fail){cur=c;const f=ref.on('value',v=>next(snap(v.val())),fail);return()=>ref.off('value',f)}
+    }},
+    async wipe(c){await wait(pen(c).remove())},
+    async end(c){const d=room((await wait(pen(c).once('value'))).val());if(d&&d.host===me&&!d.game)await pen(c).remove()},
+    say(m){if(!cur)throw new Error('no pen');const list=pen(cur).child('chat');
+      list.push({id:me,name:String(m.name).slice(0,16),text:String(m.text).slice(0,120),at:Date.now()});
+      list.once('value').then(v=>{const keys=Object.keys(v.val()||{}).sort();keys.slice(0,-30).forEach(k=>list.child(k).remove())})},
+    voice(pid){if(!cur)return;const r=pen(cur).child('voice/'+me);if(pid){r.onDisconnect().remove();r.set(pid)}else r.remove()}
+  };
+}
 /* ---------- online ---------- */
 const ref=c=>db.doc('games/'+c);
-const fail=e=>{err=e&&e.code==='invalid_argument'?'Could not save. You may only have view access; ask the owner for edit access.':'Could not reach the Pig Pen. Try again.'};
+const fail=e=>{if(e&&String(e.code||e.message).toUpperCase().includes('PERMISSION_DENIED')){err='The database rules are blocking this. Check the Rules tab in Firebase.';return}err=e&&e.code==='invalid_argument'?'Could not save. You may only have view access; ask the owner for edit access.':'Could not reach the Pig Pen. Try again.'};
 function watch(c){
   if(location.hash.startsWith('#join-'))history.replaceState(null,'',location.pathname+location.search);
   if(unsub)unsub();code=c;room=null;store.set('piglets-code',c);
@@ -554,6 +596,8 @@ function watch(c){
 }
 function leave(){if(unsub)unsub();unsub=null;code='';room=null;joinCode='';store.set('piglets-code','')}
 async function guard(fn){if(busy)return;busy=true;err='';render();try{await fn()}catch(e){fail(e)}busy=false;render()}
+/* a day-old pen's code can be used again */
+const stale=async c=>Date.now()-((await ref(c).get()).data()?.since||0)>864e5;
 const save=patch=>ref(code).set({...structuredClone(room),...patch});
 async function withLock(c,fn){const l=await ref(c).acquire({holder:me,ttlMs:4000});if(!l.acquired){err='Someone else is joining. Try again in a few seconds.';return}await fn(await ref(c).get())}
 /* ---------- input ---------- */
@@ -572,7 +616,8 @@ $app.addEventListener('click',e=>{
   if(a==='resume'){resume=false;if(resumeCode){mode='online';watch(resumeCode);resumeCode=''}else mode='local'}
   else if(a==='drop'){
     if(resumeCode){const c=resumeCode;resumeCode='';store.set('piglets-code','');const h=store.get('piglets-host');
-      if(h&&h.code===c)store.set('piglets-host',null);
+      if(fb)guard(()=>db.end(c).then(()=>withLock(c,async x=>{const d=x.data();if(d&&!d.game&&d.host!==me)await ref(c).set({...d,players:d.players.filter(q=>q.id!==me)})}))).then(()=>{err=''});
+      else if(h&&h.code===c)store.set('piglets-host',null);
       else guard(()=>withLock(c,async x=>{const d=x.data();if(d&&!d.game&&d.host!==me)await ref(c).set({...structuredClone(d),players:d.players.filter(q=>q.id!==me)})}).then(()=>{err=''},()=>{}))}
     else{resume=false;local=null;store.set('piglets-local',null)}}
   else if(a==='tab'){mode=b.dataset.m;err=''}
@@ -584,6 +629,7 @@ $app.addEventListener('click',e=>{
     if(local.winner<0&&!quitArmed){quitArmed=true;quitTimer=setTimeout(()=>{quitArmed=false;render()},3000)}
     else{clearTimeout(quitTimer);quitArmed=false;local=null;store.set('piglets-local',null)}}
   else if(a==='leave'){const r=room,c=code;leave();err='';
+    if(fb&&r&&!r.game&&r.host===me)guard(()=>db.end(c));
     if(r&&!r.game&&r.host!==me)guard(()=>withLock(c,async s=>{const d=s.data();if(d&&!d.game)await ref(c).set({...structuredClone(d),players:d.players.filter(p=>p.id!==me)})}))}
   else if(a==='roll'||a==='bank'){
     if(animating)return;
@@ -597,7 +643,8 @@ $app.addEventListener('click',e=>{
   else if(a==='retime')return guard(()=>save({closesAt:Date.now()+room.wait*60000}));
   else if(a==='rematch')return guard(()=>{shown['online:'+code]=0;const g=newGame(room.players);g.n=0;return save({game:g})});
   else if(a==='host'){const n=myName.trim();if(!n){err='Enter your name first.'}else return guard(async()=>{
-    let c;do{c=String(Math.floor(rand()*10000)).padStart(4,'0')}while((await ref(c).get()).exists);
+    let c;do{c=String(Math.floor(rand()*10000)).padStart(4,'0')}while((await ref(c).get()).exists&&!(fb&&await stale(c)));
+    if(fb)await db.wipe(c);
     await ref(c).set({host:me,since:Date.now(),players:[{id:me,name:n}],game:null,wait:waitMin,closesAt:waitMin?Date.now()+waitMin*60000:0});watch(c)})}
   else if(a==='join'){const n=myName.trim(),c=joinCode;if(!n)err='Enter your name first.';else if(c.length!==4)err='Enter the 4-digit Pig Pen code.';else return guard(()=>withLock(c,async s=>{
     if(!s.exists){err='That Pig Pen was not found.';return}
@@ -620,10 +667,15 @@ render();
     if(window.claude?.use){
       const [d,u]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);
       db=d||null;me=u?await u.id():null;canWrite=u?await u.can('data.write'):null;
-    }else if(window.Peer){
-      p2p=true;me=store.get('piglets-id');
+    }else if(FIREBASE_CONFIG||window.Peer){
+      me=store.get('piglets-id');
       if(!me){me='g'+Math.floor(rand()*1e12).toString(36);store.set('piglets-id',me)}
-      db=peerStore();
+      p2p=true;
+      if(FIREBASE_CONFIG){
+        const base='https://cdn.jsdelivr.net/npm/firebase@10.12.5/firebase-';
+        if(!window.firebase?.database){await loadScript(base+'app-compat.js');await loadScript(base+'database-compat.js')}
+        firebase.initializeApp(FIREBASE_CONFIG);db=fireStore(firebase.database());fb=true;
+      }else db=peerStore();
     }
   }catch{}
   dbReady=true;
