@@ -104,6 +104,13 @@ summary{cursor:pointer;font-weight:900}
 .yard li{width:31%;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
 .yard svg{display:block;width:100%;max-width:120px;height:auto;margin:auto}
 .yard small{opacity:.8}
+.roam{display:block;animation:roam 6s ease-in-out infinite}
+.yard li:nth-child(even) .roam{animation-direction:reverse}
+@keyframes roam{0%{transform:translate(-9%,0)}10%{transform:translate(-4%,-7%) rotate(-4deg)}20%{transform:translate(1%,0)}30%{transform:translate(5%,-7%) rotate(4deg)}40%,46%{transform:translate(9%,0)}50%{transform:translate(9%,0) scaleX(-1)}60%{transform:translate(4%,-7%) scaleX(-1) rotate(-4deg)}70%{transform:translate(-1%,0) scaleX(-1)}80%{transform:translate(-5%,-7%) scaleX(-1) rotate(4deg)}90%,96%{transform:translate(-9%,0) scaleX(-1)}100%{transform:translate(-9%,0)}}
+@media (prefers-reduced-motion:reduce){.roam{animation:none}}
+.twinkle{animation:twinkle 1.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes twinkle{0%,100%{opacity:.25;transform:scale(.6)}50%{opacity:1;transform:scale(1.15)}}
+@media (prefers-reduced-motion:reduce){.twinkle{animation:none}}
 </style>
 <style>body{margin:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}main{padding-top:16px!important}[hidden]{display:none!important}</style>
 </head>
@@ -116,7 +123,7 @@ summary{cursor:pointer;font-weight:900}
 <form id="chatform" class="row"><input id="say" maxlength="120" placeholder="Message" aria-label="Message" autocomplete="off" enterkeyhint="send"><button class="pink">Send</button></form><p class="err" id="chaterr" hidden></p></section>
 <div id="toast" role="status" hidden></div>
 <details class="card"><summary>Rules and scoring</summary>
-<p class="muted">Toss both piglets and add the points to your turn. Keep tossing or bank them and pass. First to 100 wins.</p>
+<p class="muted">Toss both piglets and add the points to your turn. Keep tossing or bank them and pass. When someone banks 100 or more, everyone else gets one last turn and the highest score wins.</p>
 <table>
 <tr><td>Sider: both on the same side</td><td>1</td></tr>
 <tr><td>Razorback: on its back</td><td>5</td></tr>
@@ -147,9 +154,9 @@ const POS={dot:{n:'Side (dot)',v:0,w:.302},plain:{n:'Side (no dot)',v:0,w:.349},
 const isSide=p=>p==='dot'||p==='plain';
 function rand(){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]/4294967296}
 function onePig(){const t=Object.values(POS).reduce((s,p)=>s+p.w,0);let r=rand()*t;for(const k in POS){r-=POS[k].w;if(r<0)return k}return 'plain'}
-/* most natural Pig Outs get one fresh toss, leaving about 1 in 20 (real pigs: about 1 in 5) */
+/* most natural Pig Outs are tossed again, leaving about 1 in 40 (real pigs: about 1 in 5) */
 function tossPigs(){const r=rand();let a=onePig(),b=onePig();
-  if(isSide(a)&&isSide(b)&&a!==b&&rand()<.967){a=onePig();b=onePig()}
+  while(isSide(a)&&isSide(b)&&a!==b&&rand()<.904){a=onePig();b=onePig()}
   return{a,b,special:r<.001?'piggyback':r<.001+1/150?'oinker':'',gap:rand(),y1:rand()*2-1,y2:rand()*2-1}}
 function evaluate({a,b,special}){
   if(special==='piggyback')return{kind:'piggyback',name:'Piggyback!',pts:0};
@@ -159,12 +166,15 @@ function evaluate({a,b,special}){
   return{kind:'score',name:[a,b].filter(p=>!isSide(p)).map(p=>POS[p].n).join(' + '),pts:POS[a].v+POS[b].v};
 }
 function newGame(players){return{players:players.map(p=>({id:p.id,name:p.name,bot:p.bot||'',score:0,out:false})),turn:Math.floor(rand()*players.length),turnPts:0,roll:null,n:0,msg:'',log:[],winner:-1}}
-function nextTurn(g){g.turnPts=0;do{g.turn=(g.turn+1)%g.players.length}while(g.players[g.turn].out)}
+const inFinal=g=>g.final>=0;
+/* when the turn comes back to whoever reached 100 first, the highest score wins */
+function finish(g){const best=Math.max(...g.players.filter(p=>!p.out).map(p=>p.score)),top=g.players.map((p,i)=>!p.out&&p.score===best?i:-1).filter(i=>i>=0);
+  g.winner=top[0];g.ties=top.length>1?top:null}
+function nextTurn(g){g.turnPts=0;do{g.turn=(g.turn+1)%g.players.length}while(g.players[g.turn].out);if(inFinal(g)&&g.turn===g.final)finish(g)}
 function say(g,t){g.msg=t;g.log=[t,...g.log].slice(0,6)}
 function doRoll(g0,roll){
   const g=structuredClone(g0),p=g.players[g.turn],r=evaluate(roll);g.roll=roll;g.n++;
-  if(r.kind==='score'){g.turnPts+=r.pts;say(g,`${p.name}: ${r.name}, +${r.pts}`);
-    if(p.score+g.turnPts>=100){p.score+=g.turnPts;g.turnPts=0;g.winner=g.turn}}
+  if(r.kind==='score'){g.turnPts+=r.pts;say(g,`${p.name}: ${r.name}, +${r.pts}`);}
   else if(r.kind==='pigout'){say(g,`${p.name} pigged out and lost ${g.turnPts} turn points`);nextTurn(g)}
   else if(r.kind==='oinker'){p.score=0;say(g,`${p.name} made bacon and is back to 0`);nextTurn(g)}
   else{p.out=true;say(g,`${p.name} rolled a Piggyback and is out`);
@@ -172,9 +182,25 @@ function doRoll(g0,roll){
     if(left.length===1){g.winner=left[0];g.turnPts=0}else nextTurn(g)}
   return g;
 }
-function doBank(g0){const g=structuredClone(g0),p=g.players[g.turn];p.score+=g.turnPts;say(g,`${p.name} banked ${g.turnPts}`);nextTurn(g);return g}
+function doBank(g0){const g=structuredClone(g0),p=g.players[g.turn];p.score+=g.turnPts;say(g,`${p.name} banked ${g.turnPts}`);
+  if(p.score>=100&&!inFinal(g)){g.final=g.turn;say(g,`${p.name} banked ${g.turnPts} and reached ${p.score}. Everyone else gets one more turn`)}
+  nextTurn(g);return g}
 function doSkip(g0){const g=structuredClone(g0);say(g,`${g.players[g.turn].name}'s turn was skipped`);nextTurn(g);return g}
 /* ---------- piglet art ---------- */
+/* waiting-room costumes for a few family names */
+const star=(x,y,r,d)=>`<path class="twinkle" style="animation-delay:-${d}s" d="M${x} ${y-r}Q${x} ${y} ${x+r} ${y}Q${x} ${y} ${x} ${y+r}Q${x} ${y} ${x-r} ${y}Q${x} ${y} ${x} ${y-r}Z" fill="#ffe66b" stroke="#fff" stroke-width="1"/>`;
+const COSTUMES={
+  ellie:star(20,20,13,0)+star(62,4,9,.4)+star(150,20,14,.8)+star(166,92,9,.2)+star(12,96,10,.6)+star(56,58,8,1)+star(90,76,7,.3)+star(78,42,6,.7)+star(118,62,6,.5),
+  steve:`<path d="M112 74Q128 86 144 76L160 76Q166 90 157 93Q163 106 150 108Q151 122 137 117Q130 130 121 116Q108 120 110 105Q99 100 108 90Q102 78 112 74Z" fill="#6b4226" stroke="#3f2414" stroke-width="2.5" stroke-linejoin="round"/><path d="M118 90q4 10 2 18M132 92q2 12 4 18M146 90q0 8-3 12" fill="none" stroke="#a8754d" stroke-width="2.5" stroke-linecap="round"/><path d="M139 78q10-7 20 2q-10 6-20-2z" fill="#4d2d18"/>`,
+  mike:`<path d="M112 49L124 50M141 50L157 57" stroke="#111" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M122 46h20l-2 12q-8 8-15 0zM145 49h13l-1 10q-5 6-10 0z" fill="#111" stroke="#111" stroke-width="3" stroke-linejoin="round"/><path d="M127 50l7 0M149 53l4 0" stroke="#7fd0ff" stroke-width="2.5" stroke-linecap="round"/>`,
+  derek:`<path d="M108 34Q96 18 101 0Q108 18 122 27Z M128 36Q142 22 141 4Q153 22 140 43Z" fill="#2a0d10" stroke="#ffb3a8" stroke-width="2" stroke-linejoin="round"/><path d="M26 58Q4 62 8 30" fill="none" stroke="#8d0f16" stroke-width="5" stroke-linecap="round"/><path d="M8 14L19 34L8 29L-2 35Z" fill="#8d0f16"/><path d="M123 45l17 6" stroke="#2a0d10" stroke-width="4" stroke-linecap="round"/><circle cx="132" cy="55" r="2.6" fill="#ffd21f"/>`
+};
+function penPig(name){
+  const who=String(name).trim().toLowerCase(),extra=COSTUMES[Object.hasOwn(COSTUMES,who)?who:''];
+  let svg=pigSVG('trot');if(!extra)return svg;
+  if(who==='derek')svg=svg.replace(/#ffd3cd/g,'#ff7a66').replace(/#fba6a8/g,'#e0312b').replace(/#e06f80|#c95a6e/g,'#8d0f16').replace(/#f5959c|#f7a1a3|#f08c93/g,'#c92a26');
+  return svg.replace(/<\/g><\/g><\/svg>$/,extra+'</g></g></svg>');
+}
 let pigN=0;
 function pigSVG(pos){
   const side=isSide(pos),u='p'+(pigN++);
@@ -231,14 +257,16 @@ function runBot(){
   clearTimeout(botTimer);
   if(resume||resumeCode||mode!=='local'||animating||!botTurn(local))return;
   botTimer=setTimeout(()=>{
-    local=local.turnPts>=HOLD[local.players[local.turn].bot]?doBank(local):doRoll(local,tossPigs());
+    const q=local.players[local.turn],total=q.score+local.turnPts;
+    const stop=inFinal(local)?total>Math.max(...local.players.filter(x=>x!==q&&!x.out).map(x=>x.score)):local.turnPts>=HOLD[q.bot]||total>=100;
+    local=stop&&local.turnPts?doBank(local):doRoll(local,tossPigs());
     store.set('piglets-local',local);render()},1400);
 }
 /* ---------- views ---------- */
 function board(g,mine,extra){
   const key=mode+':'+code,fresh=shown[key]!==undefined&&g.n>shown[key]&&g.roll;shown[key]=g.n;
   if(fresh){animating=true;sfx.toss();setTimeout(()=>{animating=false;landed(g);render()},920)}
-  else if(lastMsg[key]!==undefined&&g.msg!==lastMsg[key]&&g.msg.includes(' banked '))sfx.bank();
+  else if(lastMsg[key]!==undefined&&g.msg!==lastMsg[key]&&g.msg.includes(' banked '))g.winner>=0?sfx.win():sfx.bank();
   lastMsg[key]=g.msg;
   const cur=g.players[g.turn],over=g.winner>=0,r=g.roll&&evaluate(g.roll);
   const hide=animating;
@@ -249,8 +277,8 @@ function board(g,mine,extra){
   <div class="pen ${fresh?'toss':''}" id="pen"><div class="pigs" data-special="${g.roll?g.roll.special:''}" data-gap="${g.roll?g.roll.gap??.5:.3}" data-y1="${g.roll?g.roll.y1||0:0}" data-y2="${g.roll?g.roll.y2||0:0}">${pig(g.roll?g.roll.a:'trot')}${pig(g.roll?g.roll.b:'trot')}</div>
   <div class="big result" aria-live="polite">${hide?'Tossing…':r?esc(r.name)+(r.pts?' +'+r.pts:''):'Ready to toss'}</div>
   <div>${hide?'&nbsp;':esc(g.msg)||'&nbsp;'}</div></div>
-  <div class="card ctl">${over&&!hide?`<div class="big" style="font-size:2rem;text-align:center">${esc(g.players[g.winner].name)} wins!</div>`:
-  `<div class="turnline"><strong>${hide?'&nbsp;':esc(cur.name)+"'s turn"}</strong><span class="big">${hide?'…':g.turnPts} <small>pts</small></span></div>
+  <div class="card ctl">${over&&!hide?`<div class="big" style="font-size:2rem;text-align:center">${g.ties?'Tie: '+g.ties.map(i=>esc(g.players[i].name)).join(' and ')+'!':esc(g.players[g.winner].name)+' wins!'}</div>`:
+  `${inFinal(g)&&!hide?`<p class="err" style="text-align:center">Last turns! Beat ${Math.max(...g.players.filter(p=>!p.out).map(p=>p.score))} to take the lead.</p>`:''}<div class="turnline"><strong>${hide?'&nbsp;':esc(cur.name)+"'s turn"}</strong><span class="big">${hide?'…':g.turnPts} <small>pts</small></span></div>
   <div class="row actions"><button class="pink" data-act="roll" ${can?'':'disabled'}>Toss piglets</button><button data-act="bank" ${can&&g.turnPts?'':'disabled'}>Bank</button></div>`}${extra}</div>
   ${g.log.length&&!hide?`<div class="card log"><h2>Recent turns</h2><ul>${g.log.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div>`:''}</div>`;
 }
@@ -306,7 +334,7 @@ function onlineView(){
   if(!room)return `<div class="card"><p class="muted">Loading Pig Pen ${esc(code)}…</p>${e}<button class="ghost" data-act="leave">Back</button></div>`;
   const host=room.host===me,seat=room.players.findIndex(p=>p.id===me),leave='<button class="ghost" data-act="leave">Leave</button>';
   if(!room.game)return `<div class="card"><p class="muted">Send friends this game and your Pig Pen code:</p><div class="big code">${esc(code)}</div>${p2p?`<button data-act="invite">${invited||'Share invite link'}</button>`:''}
-  <ul class="yard" aria-label="Players in the pen">${room.players.map(p=>`<li><span aria-hidden="true">${pigSVG('trot')}</span><b>${esc(p.name)}</b><small>${[p.id===room.host?'host':'',p.id===me?'you':''].filter(Boolean).join(', ')||'&nbsp;'}</small></li>`).join('')}</ul>
+  <ul class="yard" aria-label="Players in the pen">${room.players.map((p,i)=>`<li><span class="roam" aria-hidden="true" style="animation-delay:-${((Date.now()/1000+i*1.7)%6).toFixed(2)}s">${penPig(p.name)}</span><b>${esc(p.name)}</b><small>${[p.id===room.host?'host':'',p.id===me?'you':''].filter(Boolean).join(', ')||'&nbsp;'}</small></li>`).join('')}</ul>
   <p class="muted">${room.players.length} of 6 players</p>
   ${room.closesAt?`<p id="count" role="timer" style="margin:0;font-weight:900;font-size:1.3rem;text-align:center">${countText()}</p>${host&&Date.now()>=room.closesAt&&room.players.length<2?'<button class="ghost" data-act="retime">Restart timer</button>':''}`:''}
   <div class="row">${host?`<button class="pink" data-act="begin" ${room.players.length<2||busy?'disabled':''}>Start game</button>`:'<p class="muted">Waiting for the host to start…</p>'}${leave}</div>${e}</div>`;
