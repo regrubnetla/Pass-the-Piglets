@@ -554,7 +554,7 @@ function peerStore(){
 }
 /* ---------- Firebase (outside claude.ai, once a config is filled in) ----------
    Each Pig Pen lives at pens/<code> in a Realtime Database, so it no longer depends on the host's phone. */
-const FIREBASE_CONFIG=/*FIREBASE-START*/null/*FIREBASE-END*/;
+const FIREBASE_CONFIG=/*FIREBASE-START*/{apiKey:"AIzaSyBDSAbz4BCHcoCfAXB0pjr2cGA7d_ahwS4",authDomain:"pass-the-piglets.firebaseapp.com",databaseURL:"https://pass-the-piglets-default-rtdb.firebaseio.com",projectId:"pass-the-piglets",storageBucket:"pass-the-piglets.firebasestorage.app",messagingSenderId:"712528139251",appId:"1:712528139251:web:007a3e738ca2ced09e7886"}/*FIREBASE-END*/;
 let fb=false;
 const loadScript=src=>new Promise((ok,no)=>{const t=document.createElement('script');t.src=src;t.onload=ok;t.onerror=no;document.head.append(t)});
 function fireStore(root){
