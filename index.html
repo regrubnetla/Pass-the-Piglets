@@ -144,7 +144,7 @@ function onePig(){const t=Object.values(POS).reduce((s,p)=>s+p.w,0);let r=rand()
 /* half of all Pig Outs get one fresh toss, which makes them friendlier than real pigs (about 1 in 8, not 1 in 5) */
 function tossPigs(){const r=rand();let a=onePig(),b=onePig();
   if(isSide(a)&&isSide(b)&&a!==b&&rand()<.5){a=onePig();b=onePig()}
-  return{a,b,special:r<.001?'piggyback':r<.041?'oinker':'',gap:rand(),y1:rand()*2-1,y2:rand()*2-1}}
+  return{a,b,special:r<.001?'piggyback':r<.001+1/150?'oinker':'',gap:rand(),y1:rand()*2-1,y2:rand()*2-1}}
 function evaluate({a,b,special}){
   if(special==='piggyback')return{kind:'piggyback',name:'Piggyback!',pts:0};
   if(special==='oinker')return{kind:'oinker',name:"Oinker! Makin' Bacon",pts:0};
@@ -251,7 +251,7 @@ function board(g,mine,extra){
 let quitArmed=false,quitTimer=0;
 /* reopening the link asks first, so a saved game never traps anyone */
 if(local&&local.winner>=0){local=null;store.set('piglets-local',null)}
-let resume=!!local,resumeCode='';
+let resume=!!local&&!joinCode,resumeCode='';
 const resumeView=()=>`<div class="card"><h2>${resumeCode?'You were in Pig Pen '+esc(resumeCode):'You have a game in progress'}</h2>
   <div class="row"><button class="pink" data-act="resume">Resume</button><button class="ghost" data-act="drop">Quit game</button></div></div>`;
 function localView(){
@@ -260,20 +260,49 @@ function localView(){
   ${names.map((n,i)=>`<div class="row" style="flex-wrap:nowrap"><input id="n${i}" data-i="${i}" maxlength="16" value="${esc(n)}" aria-label="Player ${i+1} name"><select id="k${i}" data-k="${i}" aria-label="Player ${i+1} type">${Object.entries(BOTS).map(([k,v])=>`<option value="${k}" ${(kinds[i]?'cpu':'')===k?'selected':''}>${v}</option>`).join('')}</select>${names.length>2?`<button class="ghost" style="flex:0" data-act="del" data-i="${i}" aria-label="Remove player ${i+1}">✕</button>`:''}</div>`).join('')}
   <div class="row"><button class="ghost" data-act="add" ${names.length>=6?'disabled':''}>Add player</button><button class="pink" data-act="start">Start game</button></div></div>`;
 }
+let waitMin=Number(store.get('piglets-wait'))||0,expired='';
+function countText(){
+  const left=Math.ceil((room.closesAt-Date.now())/1000);
+  if(left>0)return `Pen closes in ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;
+  return room.players.length>1?'Pen closed. Starting…':'Time is up. Waiting for a second player.';
+}
+/* the host's phone closes the pen and starts the game when the countdown ends */
+setInterval(()=>{
+  if(mode!=='online'||!room||room.game||!room.closesAt||resumeCode)return;
+  const el=document.getElementById('count');if(el)el.textContent=countText();
+  if(Date.now()<room.closesAt)return;
+  if(room.host===me&&room.players.length>1&&!busy&&!err)guard(beginGame);
+  else if(expired!==code+room.closesAt+':'+room.players.length){expired=code+room.closesAt+':'+room.players.length;render()}
+},1000);
+const beginGame=()=>withLock(code,async s=>{const d=structuredClone(s.data());if(!d.game&&d.players.length>1)await ref(code).set({...d,game:newGame(d.players)})});
+let invited='';
+const inviteUrl=()=>location.origin+location.pathname+'#join-'+code;
+async function invite(){
+  const url=inviteUrl();
+  try{if(navigator.share){await navigator.share({title:'Pass the Piglets',text:'Join my Pig Pen '+code+'!',url});return}}
+  catch(e){if(e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(url);invited='Link copied'}catch{invited=url}
+  render();setTimeout(()=>{invited='';render()},4000);
+}
+/* an invite link opened while the game is already showing */
+addEventListener('hashchange',()=>{const m=location.hash.match(/^#join-(\d{4})$/);if(m&&!code){joinCode=m[1];mode='online';resume=false;resumeCode='';err='';render()}});
 function onlineView(){
   if(!dbReady)return '<div class="card"><p class="muted">Connecting…</p></div>';
   if(!db||!me)return '<div class="card"><p class="muted">Online play isn\'t available right now. Check your connection and reload. Same-device play still works.</p></div>';
   const e=err?`<p class="err">${esc(err)}</p>`:'';
   const ro=canWrite===false?'<p class="err">You have view-only access. Ask the owner to share this game with edit access so you can play.</p>':'';
-  if(!code)return `<div class="card"><h2>Play online</h2><p class="muted">${p2p?'Phone to phone: each player uses their own. The host keeps this page open and the screen on.':'Each player uses their own device. Everyone needs a claude.ai account and permission to play, set in the Share menu.'}</p>${ro}
+  if(!code)return `<div class="card"><h2>Play online</h2>${joinCode?`<p style="margin:0;font-weight:900">You're invited to Pig Pen ${esc(joinCode)}. Enter your name and tap Join Pig Pen.</p>`:''}<p class="muted">${p2p?'Phone to phone: each player uses their own. The host keeps this page open and the screen on.':'Each player uses their own device. Everyone needs a claude.ai account and permission to play, set in the Share menu.'}</p>${ro}
   <input id="myname" maxlength="16" placeholder="Your name" aria-label="Your name" value="${esc(myName)}">
+  <label class="muted" for="wait">Join timer</label>
+  <select id="wait" style="max-width:100%">${[0,1,3,5].map(m=>`<option value="${m}" ${m===waitMin?'selected':''}>${m?m+(m>1?' minutes':' minute'):'No timer'}</option>`).join('')}</select>
   <button class="pink" data-act="host" ${busy?'disabled':''}>Create a Pig Pen</button>
   <div class="row"><input id="jcode" maxlength="4" placeholder="Pen code" aria-label="Pig Pen code" value="${esc(joinCode)}" inputmode="numeric" pattern="[0-9]*"><button data-act="join" ${busy?'disabled':''}>Join Pig Pen</button></div>${e}</div>`;
   if(!room)return `<div class="card"><p class="muted">Loading Pig Pen ${esc(code)}…</p>${e}<button class="ghost" data-act="leave">Back</button></div>`;
   const host=room.host===me,seat=room.players.findIndex(p=>p.id===me),leave='<button class="ghost" data-act="leave">Leave</button>';
-  if(!room.game)return `<div class="card"><p class="muted">Send friends this game and your Pig Pen code:</p><div class="big code">${esc(code)}</div>
+  if(!room.game)return `<div class="card"><p class="muted">Send friends this game and your Pig Pen code:</p><div class="big code">${esc(code)}</div>${p2p?`<button data-act="invite">${invited||'Share invite link'}</button>`:''}
   <ul>${room.players.map(p=>`<li>${esc(p.name)}${p.id===room.host?' (host)':''}${p.id===me?' (you)':''}</li>`).join('')}</ul>
   <p class="muted">${room.players.length} of 6 players</p>
+  ${room.closesAt?`<p id="count" role="timer" style="margin:0;font-weight:900;font-size:1.3rem;text-align:center">${countText()}</p>${host&&Date.now()>=room.closesAt&&room.players.length<2?'<button class="ghost" data-act="retime">Restart timer</button>':''}`:''}
   <div class="row">${host?`<button class="pink" data-act="begin" ${room.players.length<2||busy?'disabled':''}>Start game</button>`:'<p class="muted">Waiting for the host to start…</p>'}${leave}</div>${e}</div>`;
   const g=room.game,mine=seat===g.turn;
   return board(g,mine,`${e}<p class="muted">Pig Pen ${esc(code)}. ${seat<0?'You are watching.':mine?'Your toss.':''}</p><div class="row">${host&&g.winner>=0?'<button data-act="rematch">Play again</button>':''}${host&&!mine&&g.winner<0?'<button class="ghost" data-act="skip">Skip absent player</button>':''}${leave}</div>`);
@@ -485,6 +514,7 @@ function peerStore(){
 const ref=c=>db.doc('games/'+c);
 const fail=e=>{err=e&&e.code==='invalid_argument'?'Could not save. You may only have view access; ask the owner for edit access.':'Could not reach the Pig Pen. Try again.'};
 function watch(c){
+  if(location.hash.startsWith('#join-'))history.replaceState(null,'',location.pathname+location.search);
   if(unsub)unsub();code=c;room=null;store.set('piglets-code',c);
   unsub=ref(c).onSnapshot(s=>{if(s.exists){room=s.data();err=''}else if(!s.metadata.fromCache){leave();err='That Pig Pen was not found.'}render()},e=>{fail(e);render()});
 }
@@ -497,7 +527,8 @@ $app.addEventListener('input',e=>{const t=e.target;
   if(t.dataset.i!==undefined){names[+t.dataset.i]=t.value;store.set('piglets-names',names)}
   if(t.id==='myname'){myName=t.value;store.set('piglets-me',myName)}
   if(t.id==='jcode')joinCode=t.value.replace(/\D/g,'')});
-$app.addEventListener('change',e=>{const k=e.target.dataset.k;if(k===undefined)return;const i=+k;kinds[i]=e.target.value;
+$app.addEventListener('change',e=>{if(e.target.id==='wait'){waitMin=Number(e.target.value);store.set('piglets-wait',waitMin)}
+  const k=e.target.dataset.k;if(k===undefined)return;const i=+k;kinds[i]=e.target.value;
   if(/^(Player|CPU) \d$/.test(names[i]))names[i]=(kinds[i]?'CPU ':'Player ')+(i+1);
   store.set('piglets-bots',kinds);store.set('piglets-names',names);render()});
 const startLocal=list=>{local=newGame(list.map((q,i)=>({id:'l'+i,name:q.name.trim()||'Player '+(i+1),bot:q.bot?Object.keys(HOLD)[Math.floor(rand()*3)]:''})));shown['local:'+code]=0;store.set('piglets-local',local)};
@@ -527,11 +558,13 @@ $app.addEventListener('click',e=>{
     else return guard(()=>save({game:act(room.game)}));
   }
   else if(a==='skip')return guard(()=>save({game:doSkip(room.game)}));
-  else if(a==='begin')return guard(()=>withLock(code,async s=>{const d=structuredClone(s.data());await ref(code).set({...d,game:newGame(d.players)})}));
+  else if(a==='begin')return guard(beginGame);
+  else if(a==='invite')return invite();
+  else if(a==='retime')return guard(()=>save({closesAt:Date.now()+room.wait*60000}));
   else if(a==='rematch')return guard(()=>{shown['online:'+code]=0;const g=newGame(room.players);g.n=0;return save({game:g})});
   else if(a==='host'){const n=myName.trim();if(!n){err='Enter your name first.'}else return guard(async()=>{
     let c;do{c=String(Math.floor(rand()*10000)).padStart(4,'0')}while((await ref(c).get()).exists);
-    await ref(c).set({host:me,since:Date.now(),players:[{id:me,name:n}],game:null});watch(c)})}
+    await ref(c).set({host:me,since:Date.now(),players:[{id:me,name:n}],game:null,wait:waitMin,closesAt:waitMin?Date.now()+waitMin*60000:0});watch(c)})}
   else if(a==='join'){const n=myName.trim(),c=joinCode;if(!n)err='Enter your name first.';else if(c.length!==4)err='Enter the 4-digit Pig Pen code.';else return guard(()=>withLock(c,async s=>{
     if(!s.exists){err='That Pig Pen was not found.';return}
     const d=structuredClone(s.data());
