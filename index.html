@@ -200,9 +200,45 @@ function doSkip(g0){const g=structuredClone(g0);say(g,`${g.players[g.turn].name}
 /* ---------- piglet art ---------- */
 /* waiting-room costumes for a few family names */
 const star=(x,y,r,d)=>`<path class="twinkle" style="animation-delay:-${d}s" d="M${x} ${y-r}Q${x} ${y} ${x+r} ${y}Q${x} ${y} ${x} ${y+r}Q${x} ${y} ${x-r} ${y}Q${x} ${y} ${x} ${y-r}Z" fill="#ffe66b" stroke="#fff" stroke-width="1"/>`;
+// a tutu worn around the hips of an upright pig
+function tutu(back,front,band){
+  return `<g transform="translate(0 -9)" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"><path d="M52 80L20 108L36 106L34 120L50 109L58 124L68 110L80 126L90 111L104 124L108 109L124 119L122 105L138 107L108 80Z" fill="${back}"/><path d="M54 80L36 99L49 98L49 110L63 100L71 114L80 101L91 114L97 100L112 110L111 98L124 99L106 80Z" fill="${front}"/></g><path d="M50 72Q80 82 110 72" fill="none" stroke="${band}" stroke-width="7" stroke-linecap="round"/>`;
+}
+function crown(){
+  return '<path d="M77-18L73-41L85-30L93-46L101-30L113-40L107-17Q92-12 77-18Z" fill="#ffd84d" stroke="#a87400" stroke-width="2" stroke-linejoin="round"/><circle cx="93" cy="-24" r="3.5" fill="#ff4fa3"/><circle cx="84" cy="-23" r="2.5" fill="#4fd0ff"/><circle cx="102" cy="-23" r="2.5" fill="#4fd0ff"/>';
+}
+// a leg rising onto the tip of a satin ballet shoe
+function pointeLeg(x,far,u){
+  return `<rect x="${x-8}" y="86" width="16" height="30" rx="8" fill="url(#${far?'f':'s'}${u})"/><path d="M${x-8} 110Q${x-9} 126 ${x-4} 140H${x+4}Q${x+9} 126 ${x+8} 110Q${x} 118 ${x-8} 110Z" fill="#ff9fc4" stroke="#c94f80" stroke-width="1.5" stroke-linejoin="round"/><path d="M${x-7} 112L${x+7} 100M${x+7} 112L${x-7} 100M${x-7} 101h14" fill="none" stroke="#ff6fa8" stroke-width="2.5" stroke-linecap="round"/>`;
+}
+// Gavin runs: legs stretched out, sneakers on, dust behind
+function runningPig(svg){
+  const shoe=(x,y)=>`<path d="M${x-9} ${y+17}h13q2 5 9 6q6 2 5 8h-27z" fill="#1f7ae0" stroke="#0d3f7a" stroke-width="1.5" stroke-linejoin="round"/><path d="M${x-10} ${y+31}h29q0 5-5 5h-20q-4 0-4-5z" fill="#fff" stroke="#0d3f7a" stroke-width="1.5"/><path d="M${x-3} ${y+21}l6 3M${x-5} ${y+25}l6 3" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`;
+  [['8 58 75','-25 58 75'],['-6 112 73','30 112 73'],['5 44 75','42 44 75'],['-3 96 78','-42 96 78']].forEach(([a,b])=>svg=svg.replace(`rotate(${a})`,`rotate(${b})`));
+  svg=svg.replace(/<path d="M([\d.]+) ([\d.]+)h16a8 8 0 0 1-16 0z" fill="#8f3f4c"\/>/g,(m,x,y)=>shoe(+x+8,y-21));
+  return svg.replace('<g class="art">','<g class="art"><path d="M-2 40h30M-4 58h22M0 76h24M-2 94h16" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".85"/><g fill="#d8c9a8" opacity=".8"><circle cx="8" cy="122" r="8"/><circle cx="21" cy="126" r="6"/><circle cx="0" cy="114" r="4"/></g><g transform="translate(19 8) rotate(5 83 64) scale(.88)">').replace(/<\/g><\/g><\/svg>$/,'</g></g></g></svg>');
+}
+// Ellie and Maggie stand on their back legs
+function standingPig(u,pointe){
+  const leg=(x,far)=>pointe?pointeLeg(x,far,u):`<rect x="${x-9}" y="86" width="18" height="40" rx="8" fill="url(#${far?'f':'s'}${u})"/><path d="M${x-9} 117h18v1a9 8 0 0 1-18 0z" fill="#8f3f4c"/>`;
+  const arm=(x,y,a)=>`<g transform="rotate(${a} ${x} ${y})"><rect x="${x-7}" y="${y-5}" width="14" height="34" rx="7" fill="url(#s${u})" stroke="#e06f80" stroke-width="1.5"/><path d="M${x-7} ${y+21}h14v1a7 7 0 0 1-14 0z" fill="#8f3f4c"/></g>`;
+  return `${arm(58,46,48)}<path d="M50 84C32 90 30 70 41 68C50 69 46 80 38 74" fill="none" stroke="#f08c93" stroke-width="5" stroke-linecap="round"/>
+  ${pointe?leg(72,1)+leg(92):leg(64,1)+leg(96)}
+  <ellipse cx="80" cy="66" rx="33" ry="40" fill="url(#s${u})"/>
+  <circle cx="90" cy="14" r="29" fill="url(#s${u})"/>
+  <ellipse cx="82" cy="2" rx="17" ry="8" fill="url(#h${u})"/>
+  <path d="M68 0C63-10 65-24 72-25C82-22 90-12 87-5C82 0 73 3 68 0Z" fill="url(#f${u})"/>
+  <ellipse cx="117" cy="20" rx="11" ry="12" fill="#f7a1a3"/>
+  <ellipse cx="113.5" cy="20" rx="2" ry="3.4" fill="#7c2f3d"/><ellipse cx="121" cy="20" rx="2" ry="3.4" fill="#7c2f3d"/>
+  <circle cx="99" cy="8" r="3.6" fill="#2a1216"/><circle cx="100" cy="6.8" r="1" fill="#fff"/>
+  <path d="M97 0l-2-5M102 0l1-6M106 3l4-4" stroke="#2a1216" stroke-width="2" stroke-linecap="round"/>
+  <path d="M101 31q8 5 14 1" fill="none" stroke="#a84a5c" stroke-width="2" stroke-linecap="round"/>
+  ${arm(94,49,-42)}`;
+}
 const COSTUMES={
-  ellie:`<path d="M62 36Q90 44 108 40L126 96Q116 108 104 100Q92 112 78 102Q64 112 52 100Q40 108 34 94Q44 58 62 36Z" fill="#b56be0" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M50 82Q80 94 114 80" fill="none" stroke="#ffd84d" stroke-width="4"/><path d="M113 24L110 0L121 11L128-6L135 11L147 2L142 26Q127 31 113 24Z" fill="#ffd84d" stroke="#a87400" stroke-width="2" stroke-linejoin="round"/><circle cx="128" cy="17" r="3.5" fill="#ff4fa3"/><circle cx="119" cy="19" r="2.5" fill="#4fd0ff"/><circle cx="137" cy="19" r="2.5" fill="#4fd0ff"/><path d="M128 48l-3-5M133 47v-6M138 49l4-4" stroke="#2a1216" stroke-width="2" stroke-linecap="round"/>`+star(24,20,11,0)+star(160,26,9,.6)+star(16,96,8,.9),
-  maggie:`<g stroke="#fff" stroke-width="1.5" stroke-linejoin="round"><path d="M56 62L22 92L36 90L34 104L50 94L54 110L66 96L76 112L84 96L96 110L100 94L116 104L112 90L126 94L100 62Z" fill="#ff6fc0" opacity=".85"/><path d="M58 60L36 80L48 80L48 92L62 82L70 96L78 82L90 96L94 82L108 90L106 78L118 80L98 60Z" fill="#ffa8da" opacity=".95"/></g><path d="M56 61Q78 68 101 61" fill="none" stroke="#d6247f" stroke-width="6" stroke-linecap="round"/>`,
+  kendall:'',gavin:'',
+  ellie:tutu('#b56be0','#d9a6f5','#ffd84d')+crown()+star(22,12,11,0)+star(148,44,9,.6)+star(20,108,8,.9),
+  maggie:tutu('#ff6fc0','#ffb3de','#d6247f')+crown(),
   colleen:'<g stroke="#8d96a6" stroke-width="2" stroke-linejoin="round" fill="#fff"><path d="M160 104q14-4 9-20q-2 10-12 12z"/><ellipse cx="146" cy="104" rx="19" ry="15"/><path d="M135 111v12h8v-11M151 112v11h8v-13"/><circle cx="135" cy="82" r="17"/><path d="M122 70q-10 4-8 22q9 2 13-12zM147 69q11 4 9 22q-9 1-13-12z" fill="#eef1f6"/></g><ellipse cx="135" cy="89" rx="9" ry="6.5" fill="#fff"/><g fill="#1d1d24"><circle cx="128" cy="79" r="2.8"/><circle cx="142" cy="79" r="2.8"/><ellipse cx="135" cy="86" rx="4" ry="3"/></g><path d="M135 89v3q-4 3-7 0M135 92q4 3 7 0" fill="none" stroke="#1d1d24" stroke-width="1.5" stroke-linecap="round"/><path d="M132 93q3 8 6 0z" fill="#ff7a93"/><path d="M123 96q12 7 24 0" fill="none" stroke="#e5383b" stroke-width="4" stroke-linecap="round"/>',
   betty:`<g stroke="#3b0a0a" stroke-width="2" stroke-linejoin="round"><path d="M122 54h42a4 4 0 0 1 4 4v66h-50V58a4 4 0 0 1 4-4z" fill="#d7262b"/><path d="M122 54q2-18 21-18t21 18z" fill="#ffc61a"/><rect x="123" y="66" width="40" height="24" rx="3" fill="#fff"/><path d="M136 66v24M150 66v24" fill="none"/><path d="M165 88V62" stroke="#c9ced6" stroke-width="4"/><circle cx="165" cy="60" r="5" fill="#ff4d4d"/><rect x="128" y="100" width="30" height="8" rx="3" fill="#3b0a0a"/></g><g font-family="Georgia,serif" font-weight="900" font-size="15" fill="#d7262b" text-anchor="middle"><text x="129.5" y="83">7</text><text x="143" y="83">7</text><text x="156.5" y="83">7</text></g><g fill="#ffd84d" stroke="#a87400" stroke-width="1.5"><circle cx="134" cy="116" r="5"/><circle cx="145" cy="119" r="5"/><circle cx="153" cy="114" r="5"/></g>`,
   doug:`<g fill="#5b3a1e"><path d="M36 74q10-12 24-4t24 0q14-6 22 4t26 2q4 12-14 14q-14 10-34 6q-30 4-44-8q-8-8-4-14z" opacity=".95"/><path d="M46 40q10-8 18 0q8 2 2 10q-10 8-18 2q-10-4-2-12zM88 46q12-4 14 6q-2 10-12 6q-10-4-2-12zM136 66q10-4 16 6q-4 10-14 6q-8-6-2-12zM112 30q8-4 10 6q-8 8-10-6z"/><path d="M46 100h11v18a5 5 0 0 1-11 0zM90 102h11v16a5 5 0 0 1-11 0z"/><circle cx="30" cy="56" r="4"/><circle cx="72" cy="64" r="5"/><circle cx="124" cy="48" r="3"/><ellipse cx="84" cy="124" rx="56" ry="9"/></g><g fill="#111"><circle cx="34" cy="14" r="3"/><circle cx="96" cy="6" r="3"/><circle cx="158" cy="30" r="3"/></g><g fill="#dfeaff" opacity=".85"><ellipse cx="30" cy="10" rx="5" ry="2.5"/><ellipse cx="92" cy="2" rx="5" ry="2.5"/><ellipse cx="154" cy="26" rx="5" ry="2.5"/></g><path d="M58 22q-6-8 0-14M128 16q-6-8 0-14" fill="none" stroke="#a7c46a" stroke-width="3" stroke-linecap="round"/>`,
@@ -216,9 +252,14 @@ const COSTUMES={
 };
 function penPig(name){
   const who=String(name).trim().toLowerCase(),extra=COSTUMES[Object.hasOwn(COSTUMES,who)?who:''];
-  let svg=pigSVG('trot');if(!extra)return svg;
+  let svg=pigSVG('trot');if(!Object.hasOwn(COSTUMES,who))return svg;
   if(who==='derek')svg=svg.replace(/#ffd3cd/g,'#ff7a66').replace(/#fba6a8/g,'#e0312b').replace(/#e06f80|#c95a6e/g,'#8d0f16').replace(/#f5959c|#f7a1a3|#f08c93/g,'#c92a26');
   let art=extra;
+  if(who==='gavin')return runningPig(svg);
+  if(who==='kendall'){const u=svg.match(/id="s(p\d+)"/)[1];
+    return svg.replace(/<g class="art">[\s\S]*<\/g><\/g><\/svg>$/,()=>'<g class="art"><g transform="translate(80 128) scale(.8) translate(-80 -140)">'+standingPig(u,true)+'</g></g></svg>')}
+  if(who==='ellie'||who==='maggie'){const u=svg.match(/id="s(p\d+)"/)[1];
+    return svg.replace(/<g class="art">[\s\S]*<\/g><\/g><\/svg>$/,()=>'<g class="art"><g transform="translate(80 126) scale(.82) translate(-80 -126)">'+standingPig(u)+art+'</g></g></svg>')}
   if(who==='logan'){const id='mirror'+(pigN++);
     svg=svg.replace(/#ffd3cd/g,'#ffffff').replace(/#fba6a8/g,'#b9c4d6').replace(/#e06f80|#c95a6e/g,'#6d7890').replace(/#f5959c|#f7a1a3|#f08c93/g,'#a9b4c8').replace('<defs>',`<defs><pattern id="${id}" width="20" height="20" patternUnits="userSpaceOnUse"><path fill="#eef3ff" d="M1 1h8v8h-8z"/><path fill="#6fe3ff" d="M11 1h8v8h-8z"/><path fill="#ff7ad9" d="M1 11h8v8h-8z"/><path fill="#9aa6bd" d="M11 11h8v8h-8z"/></pattern>`);
     art=extra.replace('url(#mirror)',`url(#${id})`)}
